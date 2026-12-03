@@ -55,11 +55,9 @@ def prepare(evidence):
     lock = root / 'Cargo.lock'
     original, lock_provenance = reviewed_lock(root)
     from native_npm_payload import candidate_lock_identity
-    raw = subprocess.check_output(['cargo', 'metadata', '--all-features', '--format-version', '1'])
+    candidate_lock_identity(original)
+    raw = subprocess.check_output(['cargo', 'metadata', '--locked', '--all-features', '--format-version', '1'])
     metadata = json.loads(raw)
-    candidate = lock.read_bytes()
-    candidate_lock_identity(candidate)
-    candidate_lock_sha = hashlib.sha256(candidate).hexdigest()
     own = [item for item in metadata['packages'] if item.get('source') is None]
     if {item['name'] for item in own} != {'ktav-cabi', 'ktav-napi', 'ktav-wasm'}:
         raise ValueError('unexpected JS workspace packages')
@@ -75,7 +73,7 @@ def prepare(evidence):
                 shutil.copyfile(source, target)
     evidence.mkdir()
     (evidence / 'metadata.json').write_bytes(raw)
-    (evidence / 'Cargo.lock').write_bytes(candidate)
+    (evidence / 'Cargo.lock').write_bytes(original)
     (evidence / 'rustc.txt').write_bytes(subprocess.check_output(['rustc', '--version', '--verbose']))
     sysroot = subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()
     shutil.copyfile(Path(sysroot) / 'share/doc/rust/COPYRIGHT-library.html', evidence / 'COPYRIGHT-library.html')
@@ -88,12 +86,11 @@ def prepare(evidence):
     bundle = json.loads(_build(evidence))
     bundle['rust_compiler_builtins'] = stage_compiler(root, evidence, bundle['rustc'])
     bundle['source_license_supplements'] = provenance
-    bundle['resolution_origin'] = 'Candidate 0.9.0 graph resolved from the pinned git core c1d569f60b7f64fe94b5f022082a52c0bcac194e; reviewed 0.8.1 lock provenance retained as the license baseline. Not historical published dependency evidence.'
+    bundle['resolution_origin'] = 'Candidate 0.9.0 graph pinned to git core c1d569f60b7f64fe94b5f022082a52c0bcac194e, parent-reviewed at head 081e7860a924dcecdd8c19819e70ad4997137173 (CI run 47085276704, artifact 15708946523). Not historical published dependency evidence.'
     bundle['reviewed_build_lock'] = lock_provenance
-    bundle['candidate_lock_sha256'] = candidate_lock_sha
     data = (json.dumps(bundle, ensure_ascii=False, sort_keys=True, indent=2) + '\n').encode()
     payload = gzip.compress(data, mtime=0)
-    if len(data) > 64 * 1024 * 1024 or len(payload) > 4 * 1024 * 1024 or lock.read_bytes() != candidate:
+    if len(data) > 64 * 1024 * 1024 or len(payload) > 4 * 1024 * 1024 or lock.read_bytes() != original:
         raise ValueError('JS notice bounds exceeded or lock changed')
     (evidence / 'NOTICE.json').write_bytes(data)
     (evidence / 'NOTICE.json.gz').write_bytes(payload)

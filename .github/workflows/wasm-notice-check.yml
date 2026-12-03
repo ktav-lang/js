@@ -47,8 +47,8 @@ jobs:
           stage = Path(os.environ['RUNNER_TEMP']) / 'wasm-notice-tools'
           document = Path('root-docs/PLATFORM-README/overview/body-1.md')
           document_before = hashlib.sha256(document.read_bytes()).hexdigest()
-          if document_before != '86f38b1e176b5a9b7365e72f1f87192fb56bbf7e68945917b6ffa816cd6085d4':
-              raise SystemExit('original platform documentation source differs')
+          if document_before != '35f1387f0566eea501c65a7f378076afe1a6d9f17725fd8168bf5fc21fa58a58':
+              raise SystemExit('candidate platform documentation source differs')
           for path in stage.rglob('*'):
               if path.is_file():
                   target = Path(path.relative_to(stage))

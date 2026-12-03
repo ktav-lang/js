@@ -41,9 +41,11 @@ class NoticeOverlayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unreviewed'):
             OVERLAY.patch_source(self.source().replace(OVERLAY.FUNCTION, ''))
 
-    def test_repeated_overlay_is_rejected(self):
+    def test_exact_hook_is_idempotent_but_duplicate_call_is_rejected(self):
+        patched = OVERLAY.patch_source(self.source())
+        self.assertEqual(OVERLAY.patch_source(patched), patched)
         with self.assertRaisesRegex(ValueError, 'already patched'):
-            OVERLAY.patch_source(OVERLAY.patch_source(self.source()))
+            OVERLAY.patch_source(patched + OVERLAY.CALL)
 
 
 if __name__ == '__main__':

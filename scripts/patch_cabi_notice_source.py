@@ -8,7 +8,13 @@ INSERTION = '\n\ninclude!(concat!(env!("OUT_DIR"), "/native_notices.rs"));'
 
 
 def patch_source(source):
-    if 'native_notices.rs' in source or source.count(ANCHOR) != 1:
+    # The 0.9 candidate source carries the metadata insertion in-tree:
+    # an exact already-patched form is a no-op, any other deviation fails.
+    if 'native_notices.rs' in source:
+        if source.count(ANCHOR) == 1 and source.count(INSERTION) == 1:
+            return source
+        raise ValueError('unreviewed or already patched C ABI source')
+    if source.count(ANCHOR) != 1:
         raise ValueError('unreviewed or already patched C ABI source')
     return source.replace(ANCHOR, ANCHOR + INSERTION)
 

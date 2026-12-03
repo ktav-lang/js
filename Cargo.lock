@@ -196,9 +196,8 @@ dependencies = [
 
 [[package]]
 name = "ktav"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5"
+version = "0.9.0"
+source = "git+https://github.com/ktav-lang/rust?rev=c1d569f60b7f64fe94b5f022082a52c0bcac194e#c1d569f60b7f64fe94b5f022082a52c0bcac194e"
 dependencies = [
  "bumpalo",
  "compact_str",
@@ -213,14 +212,14 @@ dependencies = [
 
 [[package]]
 name = "ktav-cabi"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "ktav",
 ]
 
 [[package]]
 name = "ktav-napi"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "indexmap",
  "itoa",
@@ -234,7 +233,7 @@ dependencies = [
 
 [[package]]
 name = "ktav-wasm"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "indexmap",
  "itoa",
