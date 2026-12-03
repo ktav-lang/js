@@ -12,8 +12,9 @@ const manifest = JSON.parse(readFileSync(join(archives, "native-npm-release-mani
 const arch = rid?.split("-")[1];
 const os = rid?.split("-")[0];
 assert.equal(manifest.source_ref, process.env.KTAV_SOURCE_REF, "candidate source ref must come from KTAV_SOURCE_REF");
-assert.equal(manifest.version, "0.9.0");
+assert.equal(manifest.schema_version, 1);
 assert.equal(manifest.packages.length, 9);
+for (const item of manifest.packages) assert.equal(item.version, "0.9.0", item.package);
 assert.equal(process.arch, arch);
 assert.equal(process.platform, os);
 assert.equal(process.env.RUNNER_ARCH?.toLowerCase(), arch === "arm64" ? "arm64" : "x64");
@@ -33,7 +34,6 @@ for (const item of [selected, mainRecord]) {
     const bytes = readFileSync(join(archives, item.archive));
     assert.equal(bytes.length, item.bytes);
     assert.equal(sha(bytes), item.sha256);
-    assert.equal(item.version, "0.9.0");
 }
 assert.ok(!existsSync(work), "consumer directory must be new");
 mkdirSync(work);
