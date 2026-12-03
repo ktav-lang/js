@@ -72,8 +72,12 @@ jobs:
           protected = ['Cargo.toml', 'crates', 'tests', 'root-docs', 'package.json', 'package-lock.json']
           changed = set(subprocess.check_output(['git', 'diff', '--name-only', '--', *protected], text=True).splitlines())
           changed.update(subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '--', *protected], text=True).splitlines())
-          if changed != set(overlay):
-              raise SystemExit('C ABI source overlay changed more than its notice hook/include')
+          # Кандидат 0.9: notice include уже в дереве, overlay — no-op.
+          if changed:
+              raise SystemExit('candidate source must stay byte-identical: notice hooks are committed')
+          for name in overlay:
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest() != baseline[name]:
+                  raise SystemExit('candidate hook bytes differ from the reviewed PR head')
           record = {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}
           (Path(os.environ['RUNNER_TEMP']) / 'cabi-gnullvm-source-overlay.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/setup-python@v5

@@ -31,8 +31,11 @@ jobs:
         run: node scripts/check-npm-licenses.mjs
       - name: Resolve npm graph without lifecycle scripts
         run: npm install --ignore-scripts
+      # npm переписывает lock: неопубликованные 0.9.0 platform optionals
+      # выпадают из resolved graph. --resolved валидирует их локальные
+      # manifests и не «разрешает» сторонние пакеты вслепую.
       - name: Check resolved npm graph
-        run: node scripts/check-npm-licenses.mjs
+        run: node scripts/check-npm-licenses.mjs --resolved
       - name: Resolve Vite example dependencies without lifecycle scripts
         run: npm --prefix examples/bundler-vite install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Check Vite example licenses

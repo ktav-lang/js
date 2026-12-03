@@ -10,6 +10,10 @@ import tarfile
 import tomllib
 
 import os
+# `python -I` не добавляет каталог скрипта в sys.path: sibling-импорт
+# native_npm_payload возможен только явно (отложенный, чтобы избежать
+# цикла с native_npm_payload -> windows_gnu_napi_variant).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 SOURCE = os.environ['KTAV_SOURCE_REF']
 CORE_REV = 'c1d569f60b7f64fe94b5f022082a52c0bcac194e'
 CRATE_SHA = '6a746ad50efbfb632ade1de4025519a477decbbd798cea1a6ac41d7c44f80083'

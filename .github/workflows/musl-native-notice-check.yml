@@ -94,8 +94,12 @@ jobs:
           protected = ['Cargo.toml', 'crates', 'tests', 'root-docs', 'package.json', 'package-lock.json']
           changed = set(subprocess.check_output(['git', 'diff', '--name-only', '--', *protected], text=True).splitlines())
           changed.update(subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '--', *protected], text=True).splitlines())
-          if changed != set(overlay):
-              raise SystemExit('musl source changed beyond four native notice files')
+          # Кандидат 0.9: notice hooks уже в дереве, overlay — no-op.
+          if changed:
+              raise SystemExit('candidate source must stay byte-identical: notice hooks are committed')
+          for name in overlay:
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest() != baseline[name]:
+                  raise SystemExit('candidate hook bytes differ from the reviewed PR head')
           record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'target': os.environ['MUSL_TARGET'], 'notice_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Candidate 0.9.0 source with NAPI/CABI notices; conservative runtime collection only, actual retained input review remains required.'}
           (Path(os.environ['RUNNER_TEMP']) / 'musl-notice-source.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/setup-python@v5

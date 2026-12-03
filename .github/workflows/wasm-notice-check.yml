@@ -74,8 +74,10 @@ jobs:
           record['coverage'] = 'Candidate 0.9.0 parser/ABI with explicit resource, documentation and file-URL compatibility overlays. Not historical dependency or blanket SDK evidence.'
           (Path(os.environ['RUNNER_TEMP']) / 'wasm-source-provenance.json').write_text(json.dumps(record, sort_keys=True, indent=2))
           changed = subprocess.check_output(['git', 'diff', '--name-only', '--', 'Cargo.toml', 'crates', 'ts', 'tests/node', 'root-docs', 'package.json', 'package-lock.json'], text=True).splitlines()
-          if set(changed) != {'root-docs/PLATFORM-README/overview/body-1.md', 'ts/ffi-bun.ts', 'ts/ffi-deno.ts'}:
-              raise SystemExit('WASM source changed beyond reviewed documentation/FFI URL overlays')
+          # Кандидат 0.9: FFI URL fix и документация уже в дереве —
+          # protected diff обязан быть пустым, байты сверены с PR head.
+          if changed:
+              raise SystemExit('candidate source must stay byte-identical: FFI URL fix and docs are committed')
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
