@@ -39,8 +39,8 @@ class VariantTests(unittest.TestCase):
         self.assertEqual(changed.count(b'napi_build::setup();'), 1)
         # In-tree notice сборка сохраняется дословно.
         self.assertIn(b'KTAV-NOTICES-GZIP-v1', changed)
-        self.assertEqual(changed.replace(
-            b'    napi_build::setup();', b''), original.replace(b'    napi_build::setup();', b''))
+        self.assertEqual(changed.count(VARIANT.GUARD_NEW), 1)
+        self.assertEqual(changed.replace(VARIANT.GUARD_NEW, b'    napi_build::setup();', 1), original)
         self.assertNotEqual(VARIANT.sha(changed), VARIANT.sha(original))
 
     def test_only_existing_dependency_feature_is_activated(self):

@@ -98,6 +98,12 @@ class GnuCabiTests(unittest.TestCase):
     def test_callable_and_metadata_export_roles_are_separate(self):
         symbols = ''.join(name + ' T 100 10\n' for name in ELF.FUNCTIONS) + 'KTAV_THIRD_PARTY_NOTICES R 200 20\n'
         self.assertEqual(ELF.exports(symbols), sorted(ELF.FUNCTIONS))
+        self.assertEqual(len(ELF.FUNCTIONS), 18)
+        for name in ('ktav_edit_value', 'ktav_insert_value', 'ktav_remove_value', 'ktav_rename_key'):
+            for symbol in (name, name + '_segments'):
+                with self.subTest(symbol=symbol), self.assertRaises(ValueError):
+                    ELF.exports(symbols.replace(symbol + ' T 100 10
+', ''))
         with self.assertRaisesRegex(ValueError, 'immutable C ABI resource'):
             ELF.exports(symbols.replace('NOTICES R', 'NOTICES T'))
         with self.assertRaisesRegex(ValueError, 'callable GNU C ABI exports differ'):
