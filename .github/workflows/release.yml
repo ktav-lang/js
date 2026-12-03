@@ -101,34 +101,20 @@ jobs:
 
       # Trusted Publishing is required for each of the nine packages:
       # GitHub repo ktav-lang/js, workflow release.yml, environment npm.
-      - name: Publish platform subpackages
-        run: |
-          for archive in packed/ktav-lang-js-*-0.9.0.tgz; do
-            echo "publishing $archive"
-            # EPUBLISHCONFLICT (409 `already published`) is not fatal —
-            # happens when a previous run got partway through the
-            # matrix then hit a separate error. Every other non-zero
-            # exit propagates.
-            if ! out=$(npm publish --access public --tag latest --provenance "$archive" 2>&1); then
-              echo "$out"
-              if echo "$out" | grep -qE "EPUBLISHCONFLICT|previously published|cannot publish over"; then
-                echo "[publish] $archive already on registry — skipping"
-                continue
-              fi
-              exit 1
-            fi
-          done
-
-      - name: Publish main ktav
-        run: |
-          if ! out=$(npm publish --access public --tag latest --provenance "packed/ktav-lang-ktav-0.9.0.tgz" 2>&1); then
-            echo "$out"
-            if echo "$out" | grep -qE "EPUBLISHCONFLICT|previously published|cannot publish over"; then
-              echo "[publish] main package already on registry — skipping"
-              exit 0
-            fi
-            exit 1
-          fi
+      # One shared, tested helper (scripts/publish-gated.mjs, `release`
+      # mode) implements the gate for all nine packages in one ordered
+      # path: registry state comes only from structured exact-spec HTTP
+      # responses (200 -> dist.integrity, 404 -> absent, anything else
+      # fails closed), publish conflicts only from structured JSON
+      # markers (EPUBLISHCONFLICT / E409 code or HTTP 409 status) and a
+      # conflict re-query must byte-match the fresh dist.integrity. The
+      # helper validates the exact full release inventory (eight
+      # platforms + main + release manifest) before any registry access,
+      # publishes the platform packages first, and publishes main ktav
+      # only after every platform gate has succeeded.
+      - name: Publish platform subpackages, then main ktav (single ordered gate)
+        shell: bash
+        run: node scripts/publish-gated.mjs release packed
 
   # ------------------------------------------------------------------
   # GitHub Release — pulls notes from the matching `## X.Y.Z` section
