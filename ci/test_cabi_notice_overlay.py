@@ -35,7 +35,8 @@ class CabiOverlayTests(unittest.TestCase):
     def test_exact_in_tree_hook_is_an_idempotent_no_op(self):
         # The 0.9 candidate source carries the hook in-tree: re-running
         # the overlay must not insert it a second time.
-        already = 'ktav::declare_cabi!();\n' + MODULE.INSERTION.lstrip('\n') + '\n'
+        # Точная форма, закоммиченная в crates/cabi/src/lib.rs (хвост файла).
+        already = MODULE.ANCHOR + MODULE.INSERTION + '\n'
         self.assertEqual(MODULE.patch_source(already), already)
 
     def test_deviating_patched_form_is_rejected(self):

@@ -31,7 +31,7 @@ class PackageTests(unittest.TestCase):
         (self.evidence / 'NOTICE.json').write_bytes(self.notice)
         payload = gzip.compress(self.notice, mtime=0)
         self.wasm = b'\0asm' + b'KTAV-NOTICES-GZIP-v1\0' + len(payload).to_bytes(8, 'little') + payload
-        self.files = {'package/package.json': b'{"name":"@ktav-lang/ktav","version":"0.8.1"}', 'package/dist/wasm/NOTICE.json': self.notice}
+        self.files = {'package/package.json': b'{"name":"@ktav-lang/ktav","version":"0.9.0"}', 'package/dist/wasm/NOTICE.json': self.notice}
         for target in ('web', 'bundler'):
             path = 'dist/wasm/' + target + '/ktav_bg.wasm'
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)

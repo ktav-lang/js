@@ -18,8 +18,10 @@ SOURCE = os.environ['KTAV_SOURCE_REF']
 CORE_REV = 'c1d569f60b7f64fe94b5f022082a52c0bcac194e'
 CRATE_SHA = '6a746ad50efbfb632ade1de4025519a477decbbd798cea1a6ac41d7c44f80083'
 UPSTREAM_BUILD_SHA = 'd3f2246f3b089952ed196dbaccb8e0eb0ef76158d00b1b555bf98b1900b89896'
-PROJECT_BUILD_SHA = '344b64fc51ed77a113276f54c25273d41cabac6ab3c2aedfdb88e540f6d4c19d'
-MANIFEST_SHA = '8e5b0dad0bf4ae7de4084b867be68275e5c08b51ed9aadfa10a89a43d9b672f0'
+MANIFEST_SHA = '5341df7d629d6baaabf08956ce2378a3833eee7426381f82c82765af3a29ef27'
+# Кандидат 0.9: first-party build.rs уже содержит in-tree notice сборку
+# (байт-в-байт равен ci/fixtures/windows-gnu-napi/resource-build.rs.txt).
+CANDIDATE_BUILD_SHA = '8ef48240113ac78b88b612ad044a1584ccd4b0050d155b05d0cfcd89f50518e9'
 
 
 def sha(raw):
@@ -50,12 +52,16 @@ def patch_upstream(raw):
     return replace_once(raw, old, new)
 
 
+GUARD_NEW = b'    if !(std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")\n        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")) {\n        napi_build::setup();\n    }'
+
+
 def patch_project(raw):
-    if sha(raw) != PROJECT_BUILD_SHA:
+    # Кандидат 0.9: committed build.rs с in-tree notice сборкой; вариант
+    # добавляет только dyn-symbols guard вокруг setup, сборка notices
+    # сохраняется дословно. Произвольные скрипты не принимаются.
+    if sha(raw) != CANDIDATE_BUILD_SHA:
         raise ValueError('unreviewed first-party NAPI build script')
-    old = b'    napi_build::setup();'
-    new = b'    if !(std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")\n        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")) {\n        napi_build::setup();\n    }'
-    return replace_once(raw, old, new)
+    return replace_once(raw, b'    napi_build::setup();', GUARD_NEW)
 
 
 def patch_manifest(raw):

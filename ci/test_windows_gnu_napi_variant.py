@@ -30,27 +30,34 @@ class VariantTests(unittest.TestCase):
         return before, after
 
     def test_only_first_party_setup_call_changes(self):
-        original = (FIXTURES / 'project-build.rs.txt').read_bytes()
+        # Кандидат 0.9: committed build.rs с in-tree notice сборкой.
+        original = (ROOT / 'crates/napi/build.rs').read_bytes()
+        self.assertEqual(VARIANT.sha(original), VARIANT.CANDIDATE_BUILD_SHA)
         changed = VARIANT.patch_project(original)
         self.assertIn(b'CARGO_CFG_TARGET_OS', changed)
         self.assertIn(b'CARGO_CFG_TARGET_ENV', changed)
         self.assertEqual(changed.count(b'napi_build::setup();'), 1)
+        # In-tree notice сборка сохраняется дословно.
+        self.assertIn(b'KTAV-NOTICES-GZIP-v1', changed)
+        self.assertEqual(changed.replace(
+            b'    napi_build::setup();', b''), original.replace(b'    napi_build::setup();', b''))
         self.assertNotEqual(VARIANT.sha(changed), VARIANT.sha(original))
 
     def test_only_existing_dependency_feature_is_activated(self):
-        original = (FIXTURES / 'project-Cargo.toml.txt').read_bytes()
+        original = (ROOT / 'crates/napi/Cargo.toml').read_bytes()
+        self.assertEqual(VARIANT.sha(original), VARIANT.MANIFEST_SHA)
         changed = VARIANT.patch_manifest(original)
         self.assertEqual(changed.replace(b', "dyn-symbols"', b''), original)
         self.assertIn(b'default-features = false', changed)
 
     def test_unknown_first_party_inputs_are_rejected(self):
-        for patch, name in [(VARIANT.patch_project, 'project-build.rs.txt'), (VARIANT.patch_manifest, 'project-Cargo.toml.txt')]:
+        for patch, name in [(VARIANT.patch_project, 'crates/napi/build.rs'), (VARIANT.patch_manifest, 'crates/napi/Cargo.toml')]:
             with self.subTest(name=name):
                 with self.assertRaisesRegex(ValueError, 'unreviewed first-party'):
-                    patch((FIXTURES / name).read_bytes() + b'changed')
+                    patch((ROOT / name).read_bytes() + b'changed')
 
     def test_already_patched_manifest_is_rejected(self):
-        changed = VARIANT.patch_manifest((FIXTURES / 'project-Cargo.toml.txt').read_bytes())
+        changed = VARIANT.patch_manifest((ROOT / 'crates/napi/Cargo.toml').read_bytes())
         with self.assertRaisesRegex(ValueError, 'unreviewed first-party'):
             VARIANT.patch_manifest(changed)
 

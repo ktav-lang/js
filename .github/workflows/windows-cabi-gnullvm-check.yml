@@ -320,10 +320,12 @@ jobs:
           clean_path = os.pathsep.join(part for part in os.environ['PATH'].split(os.pathsep) if part and not Path(part).resolve().is_relative_to(sdk))
           environment = {**os.environ, 'PATH': clean_path, 'CARGO_TARGET_DIR': str(consumer), 'EXPECTED_CABI': str(binary)}
           shutil.copyfile('package-lock.json', evidence / 'consumer-npm-lock-source.json')
+          # Строгая проверка committed lock ДО установки.
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], env=environment, check=True)
           subprocess.run(['npm.cmd', 'install', '--ignore-scripts', '--no-audit', '--no-fund'], env=environment, check=True)
           subprocess.run(['git', 'diff', '--exit-code', '--', 'package.json'], check=True)
           shutil.copyfile('package-lock.json', evidence / 'consumer-npm-lock-resolved.json')
-          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], env=environment, check=True)
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs', '--resolved'], env=environment, check=True)
           subprocess.run(['npm.cmd', 'run', 'build:ts'], env=environment, check=True)
           preflight = 'import assert from "node:assert/strict";import {realpathSync} from "node:fs";import * as paths from "./tests/shared/test-paths.mjs";assert.ok(paths.cabiBuilt());assert.equal(realpathSync(paths.cabi),realpathSync(process.env.EXPECTED_CABI));'
           subprocess.run(['node', '--input-type=module', '-e', preflight], env=environment, check=True)

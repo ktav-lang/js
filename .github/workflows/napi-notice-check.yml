@@ -118,10 +118,12 @@ jobs:
         run: |
           set -euo pipefail
           cp package-lock.json "$RUNNER_TEMP/napi-notices/npm-lock-source.json"
+          # Строгая проверка committed lock ДО установки.
+          node scripts/check-npm-licenses.mjs
           npm install --ignore-scripts --no-audit --no-fund
           git diff --exit-code -- package.json
           cp package-lock.json "$RUNNER_TEMP/napi-notices/npm-lock-resolved.json"
-          node scripts/check-npm-licenses.mjs
+          node scripts/check-npm-licenses.mjs --resolved
           node -e 'const c=require("@napi-rs/cli/package.json");const t=require("@napi-rs/cross-toolchain/package.json");if(c.version!=="3.6.2"||t.version!=="1.0.3")throw new Error("NAPI build tool versions require source review");'
       - name: Build with the unchanged GNU NAPI cross path and capture actual map
         shell: bash

@@ -114,7 +114,7 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund
           git diff --exit-code -- package.json
           cp package-lock.json "$RUNNER_TEMP/wasm-notices/npm-lock-resolved.json"
-          node scripts/check-npm-licenses.mjs
+          node scripts/check-npm-licenses.mjs --resolved
       - name: Generate the EN/RU/ZH platform documentation from its reviewed unit
         shell: python
         run: |

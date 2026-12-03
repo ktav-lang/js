@@ -117,10 +117,12 @@ jobs:
         run: |
           set -euo pipefail
           cp package-lock.json "$RUNNER_TEMP/macos-native-notices/npm-lock-source.json"
+          # Строгая проверка committed lock ДО установки.
+          node scripts/check-npm-licenses.mjs
           npm install --ignore-scripts --no-audit --no-fund
           git diff --exit-code -- package.json
           cp package-lock.json "$RUNNER_TEMP/macos-native-notices/npm-lock-resolved.json"
-          node scripts/check-npm-licenses.mjs
+          node scripts/check-npm-licenses.mjs --resolved
           node -e 'if(require("@napi-rs/cli/package.json").version!=="3.6.2")throw new Error("NAPI CLI version requires review")'
       - name: Build both native roles and preserve actual link evidence
         shell: python

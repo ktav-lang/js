@@ -144,10 +144,12 @@ jobs:
           for name in ['LICENSE-MIT', 'LICENSE-APACHE']:
               shutil.copyfile(name, evidence / name)
           shutil.copyfile('package-lock.json', evidence / 'npm-lock-source.json')
+          # Строгая проверка committed lock ДО установки.
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], check=True)
           subprocess.run(['npm', 'install', '--ignore-scripts', '--no-audit', '--no-fund'], check=True)
           subprocess.run(['git', 'diff', '--exit-code', '--', 'package.json'], check=True)
           shutil.copyfile('package-lock.json', evidence / 'npm-lock-resolved.json')
-          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], check=True)
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs', '--resolved'], check=True)
           subprocess.run(['node', '-e', 'if(require("@napi-rs/cli/package.json").version!=="3.6.2")throw new Error("NAPI CLI version requires review")'], check=True)
           subprocess.run(['npm', 'run', 'build:ts'], check=True)
       - name: Build both musl roles and collect actual input evidence
