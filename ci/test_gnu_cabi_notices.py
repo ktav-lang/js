@@ -102,11 +102,10 @@ class GnuCabiTests(unittest.TestCase):
         for name in ('ktav_edit_value', 'ktav_insert_value', 'ktav_remove_value', 'ktav_rename_key'):
             for symbol in (name, name + '_segments'):
                 with self.subTest(symbol=symbol), self.assertRaises(ValueError):
-                    ELF.exports(symbols.replace(symbol + ' T 100 10
-', ''))
+                    ELF.exports(symbols.replace(symbol + ' T 100 10\n', ''))
         with self.assertRaisesRegex(ValueError, 'immutable C ABI resource'):
             ELF.exports(symbols.replace('NOTICES R', 'NOTICES T'))
-        with self.assertRaisesRegex(ValueError, 'callable GNU C ABI exports differ'):
+        with self.assertRaisesRegex(ValueError, 'callable GNU ABI 2 exports differ'):
             ELF.exports(symbols + 'ktav_unreviewed_api T 300 10\n')
 
 
