@@ -186,10 +186,10 @@ await check("ABI2 gate: editValue succeeds or rejects old ABI clearly", async ()
     }
 });
 await check("ABI2 gate: independent ktav_abi_version probe reports 2 (uint32)", async () => {
-    if (!testPaths.cabiBuilt()) throw new Error("cabi artifact missing");
+    const library = process.env.PACKED_CABI ?? testPaths.cabi;
     const modName = "bun:ffi";
     const ffi = await import(modName);
-    const probe = ffi.dlopen(testPaths.cabi, {
+    const probe = ffi.dlopen(library, {
         ktav_abi_version: { args: [], returns: ffi.FFIType.u32 },
     });
     try {

@@ -178,8 +178,8 @@ await check("ABI2 gate: editValue succeeds or rejects old ABI clearly", async ()
     }
 });
 await check("ABI2 gate: independent ktav_abi_version probe reports 2 (uint32)", async () => {
-    if (!testPaths.cabiBuilt()) throw new Error("cabi artifact missing");
-    const probe = Deno.dlopen(testPaths.cabi, {
+    const library = Deno.env.get("PACKED_CABI") ?? testPaths.cabi;
+    const probe = Deno.dlopen(library, {
         ktav_abi_version: { parameters: [], result: "u32" },
     });
     try {
