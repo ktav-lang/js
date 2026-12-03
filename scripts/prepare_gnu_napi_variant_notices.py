@@ -16,7 +16,7 @@ from cargo_notice_bundle import _build
 from napi_gnullvm_notices import catalogue
 from rust_compiler_notices import collect as compiler_notices
 from source_license_supplements import supplement_fallbacks
-from windows_gnu_napi_variant import CRATE_SHA, LOCK_SHA, SOURCE, verify_lock
+from windows_gnu_napi_variant import CRATE_SHA, SOURCE, verify_lock
 
 CONFIG_SHA = 'a07d75d5baee5944ed39294edea0c6d7adab50fb3b0aa7dea7d31b672c83ce2e'
 RESOURCE_SHA = '8ef48240113ac78b88b612ad044a1584ccd4b0050d155b05d0cfcd89f50518e9'
@@ -87,16 +87,15 @@ def prepare(evidence, target):
     if target not in document['targets']:
         raise ValueError('unreviewed GNU NAPI target')
     variant = json.loads((evidence / 'source-variant.json').read_text(encoding='utf-8'))
-    if variant['source_ref'] != SOURCE or variant['original_lock_sha256'] != LOCK_SHA or variant['upstream_archive_sha256'] != CRATE_SHA:
+    if variant['source_ref'] != SOURCE or variant['upstream_archive_sha256'] != CRATE_SHA:
         raise ValueError('unreviewed source variant identity')
     original_lock = (evidence / 'Cargo.original.lock').read_bytes()
     locked = Path('Cargo.lock').read_bytes()
-    if sha(original_lock) != LOCK_SHA or sha(locked) != variant['variant_lock_sha256']:
+    if sha(locked) != variant['variant_lock_sha256']:
         raise ValueError('source variant lock identity differs')
     verify_lock(tomllib.loads(original_lock.decode()), tomllib.loads(locked.decode()))
-    core = [item for item in tomllib.loads(locked.decode())['package'] if item['name'] == 'ktav']
-    if len(core) != 1 or core[0]['version'] != '0.8.1' or core[0].get('checksum') != '7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5':
-        raise ValueError('variant registry core changed')
+    from native_npm_payload import candidate_lock_identity
+    candidate_lock_identity(locked)
     patch = tomllib.loads(variant['config'])['patch']['crates-io']['napi']
     vendor = Path(patch['path']).resolve()
     vcs = json.loads((vendor / '.cargo_vcs_info.json').read_text(encoding='utf-8'))

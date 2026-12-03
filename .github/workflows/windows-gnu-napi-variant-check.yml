@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   variant:

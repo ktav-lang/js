@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   macos-native:
@@ -71,7 +72,7 @@ jobs:
           changed.update(subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '--', *protected], text=True).splitlines())
           if changed != set(overlay):
               raise SystemExit('macOS source overlay changed more than the four native notice files')
-          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Original 0.8.1 parser APIs with NAPI/CABI Cargo/std notice metadata only; not historical dependency evidence.'}
+          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Candidate 0.9.0 source with NAPI/CABI Cargo/std notice metadata only; not historical dependency evidence.'}
           (Path(os.environ['RUNNER_TEMP']) / 'macos-native-source.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/setup-node@v4
         with:

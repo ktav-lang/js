@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assemble_native_npm import DOCS, assemble
 from check_native_npm import unpack, verify as verify_native
 from check_wasm_npm import verify as verify_wasm
-from native_npm_payload import LICENSES, LOCK, SOURCE, TARGETS, files, read, relative, sha
+from native_npm_payload import LICENSES, SOURCE, TARGETS, candidate_lock_identity, files, read, relative, sha
 from patch_ffi_package_urls import verify_records as verify_ffi_overlays
 from rust_compiler_notices import collect as compiler_notices
 
@@ -40,7 +40,7 @@ def apply_documentation(root, tooling):
 def verify_main(root, tooling):
     manifest = json.loads(read(root / 'main-package-manifest.json', 4 * 1024 * 1024))
     name = manifest['archive']
-    if Path(name).name != name or name != 'ktav-lang-ktav-0.8.1.tgz' or manifest['package'] != '@ktav-lang/ktav' or manifest['version'] != '0.8.1' or manifest['source_ref'] != SOURCE or manifest['tooling_ref'] != tooling:
+    if Path(name).name != name or name != 'ktav-lang-ktav-0.9.0.tgz' or manifest['package'] != '@ktav-lang/ktav' or manifest['version'] != '0.9.0' or manifest['source_ref'] != SOURCE or manifest['tooling_ref'] != tooling:
         raise ValueError('main package producer identity differs')
     rows = manifest['files']
     bundle = json.loads(read(root / 'NOTICE.json'))
@@ -53,7 +53,8 @@ def verify_main(root, tooling):
         raise ValueError('complete main package producer role set differs')
     lock = read(root / 'Cargo.lock', 4 * 1024 * 1024)
     provenance = json.loads(read(root / 'source-provenance.json'))
-    if sha(lock) != LOCK or provenance['source_ref'] != SOURCE or provenance['tooling_ref'] != tooling or provenance['platform_documentation_overlay']['compiled_sha256'] != DOC_SHA:
+    candidate_lock_identity(lock)
+    if provenance['source_ref'] != SOURCE or provenance['tooling_ref'] != tooling or provenance['platform_documentation_overlay']['compiled_sha256'] != DOC_SHA:
         raise ValueError('main package source/lock/documentation binding differs')
     verify_ffi_overlays(provenance['ffi_url_overlays'])
     archive = root / name
@@ -72,7 +73,7 @@ def verify_main(root, tooling):
             if sha(read(package / filename, 64 * 1024)) != expected_sha:
                 raise ValueError('packed main first-party license differs')
         metadata = json.loads(read(package / 'package.json', 1024 * 1024))
-        expected_optional = {'@ktav-lang/js-' + rid: '0.8.1' for rid in TARGETS}
+        expected_optional = {'@ktav-lang/js-' + rid: '0.9.0' for rid in TARGETS}
         if metadata['optionalDependencies'] != expected_optional or metadata['license'] != 'MIT OR Apache-2.0':
             raise ValueError('main optional dependency versions or license differ')
         notice = json.loads(read(package / 'dist/wasm/NOTICE.json'))
@@ -105,19 +106,19 @@ def pack(payloads, documentation, main, layout, output):
     for rid in TARGETS:
         result = subprocess.check_output([npm, 'pack', '--ignore-scripts', '--json', '--pack-destination', str(output.resolve()), str((layout / rid).resolve())])
         packed = json.loads(result)
-        expected_name = 'ktav-lang-js-' + rid + '-0.8.1.tgz'
+        expected_name = 'ktav-lang-js-' + rid + '-0.9.0.tgz'
         if len(packed) != 1 or packed[0]['filename'] != expected_name:
             raise ValueError('unexpected native npm archive identity')
         archive = output / expected_name
         verification = verify_native(archive, rid)
-        records.append({'package': verification['package'], 'version': '0.8.1', 'rid': rid, 'archive': archive.name, 'bytes': archive.stat().st_size, 'sha256': verification['package_sha256'], 'roles': verification['roles']})
+        records.append({'package': verification['package'], 'version': '0.9.0', 'rid': rid, 'archive': archive.name, 'bytes': archive.stat().st_size, 'sha256': verification['package_sha256'], 'roles': verification['roles']})
     shutil.copyfile(main_archive, output / main_archive.name)
     if sha(read(output / main_archive.name, 128 * 1024 * 1024)) != main_verification['package_sha256']:
         raise ValueError('staged main archive bytes differ')
-    records.append({'package': '@ktav-lang/ktav', 'version': '0.8.1', 'archive': main_archive.name, 'bytes': main_archive.stat().st_size, 'sha256': main_verification['package_sha256'], 'wasm': main_verification['wasm']})
+    records.append({'package': '@ktav-lang/ktav', 'version': '0.9.0', 'archive': main_archive.name, 'bytes': main_archive.stat().st_size, 'sha256': main_verification['package_sha256'], 'wasm': main_verification['wasm']})
     manifest = {'schema_version': 1, 'source_ref': SOURCE, 'tooling_ref': tooling, 'documentation_unit_sha256': DOC_SHA, 'packages': records, 'scope': 'Nine actual verified npm tarballs from the shared source-bound build and assembly path. No registry publication, historical immutable package repair or unexecuted native consumer claim.'}
     (output / 'native-npm-release-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps({'packages': len(records), 'source_ref': SOURCE, 'tooling_ref': tooling, 'version': '0.8.1'}))
+    print(json.dumps({'packages': len(records), 'source_ref': SOURCE, 'tooling_ref': tooling, 'version': '0.9.0'}))
 
 
 if __name__ == '__main__':

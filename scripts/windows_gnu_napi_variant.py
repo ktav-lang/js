@@ -9,8 +9,9 @@ import sys
 import tarfile
 import tomllib
 
-SOURCE = '562deb3fde092d63a78f359be095e5079929d0d1'
-LOCK_SHA = 'c09c21c421fda8a5411f756f5df5718de41d4cf92ad237150592011f9f785932'
+import os
+SOURCE = os.environ['KTAV_SOURCE_REF']
+CORE_REV = 'c1d569f60b7f64fe94b5f022082a52c0bcac194e'
 CRATE_SHA = '6a746ad50efbfb632ade1de4025519a477decbbd798cea1a6ac41d7c44f80083'
 UPSTREAM_BUILD_SHA = 'd3f2246f3b089952ed196dbaccb8e0eb0ef76158d00b1b555bf98b1900b89896'
 PROJECT_BUILD_SHA = '344b64fc51ed77a113276f54c25273d41cabac6ab3c2aedfdb88e540f6d4c19d'
@@ -105,10 +106,10 @@ def unpack(archive_path, destination):
 
 def prepare(archive_path, vendor_directory, evidence):
     if subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() != SOURCE:
-        raise ValueError('variant requires exact original 0.8.1 source')
+        raise ValueError('variant requires the exact candidate source commit')
     lock = read(Path('Cargo.lock'), 4 * 1024 * 1024)
-    if sha(lock) != LOCK_SHA:
-        raise ValueError('variant requires exact reviewed original lock')
+    from native_npm_payload import candidate_lock_identity
+    candidate_lock_identity(lock)
     evidence.mkdir()
     (evidence / 'Cargo.original.lock').write_bytes(lock)
     before_source = read(Path('crates/napi/src/lib.rs'), 1024 * 1024)
@@ -141,7 +142,7 @@ def prepare(archive_path, vendor_directory, evidence):
         raise ValueError('variant changed unreviewed first-party source files')
     (evidence / 'Cargo.variant.lock').write_bytes(after_lock)
     (evidence / 'metadata.variant.json').write_bytes(metadata_raw)
-    record = {'source_ref': SOURCE, 'upstream_archive_sha256': CRATE_SHA, 'original_lock_sha256': LOCK_SHA, 'variant_lock_sha256': sha(after_lock), 'binding_lib_sha256': sha(before_source), 'overlays': overlays, 'config': config, 'scope': 'Explicit experimental source/feature variant, not the original registry graph, production build or historical package. Other locked packages unchanged.'}
+    record = {'source_ref': SOURCE, 'upstream_archive_sha256': CRATE_SHA, 'variant_lock_sha256': sha(after_lock), 'binding_lib_sha256': sha(before_source), 'overlays': overlays, 'config': config, 'scope': 'Explicit experimental source/feature variant, not the original registry graph, production build or historical package. Other locked packages unchanged.'}
     (evidence / 'source-variant.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
     return config
 

@@ -2,11 +2,14 @@
 
 import copy
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+# Синтетический fixture ref — не утверждение о реальном коммите.
+os.environ.setdefault('KTAV_SOURCE_REF', 'c' * 40)
 SPEC = importlib.util.spec_from_file_location('variant', ROOT / 'scripts/windows_gnu_napi_variant.py')
 VARIANT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(VARIANT)
@@ -16,7 +19,7 @@ FIXTURES = ROOT / 'ci/fixtures/windows-gnu-napi'
 class VariantTests(unittest.TestCase):
     def locks(self):
         before = {'version': 3, 'package': [
-            {'name': 'ktav', 'version': '0.8.1', 'source': 'registry+fixture', 'checksum': 'core'},
+            {'name': 'ktav', 'version': '0.9.0', 'source': 'git+https://github.com/ktav-lang/rust?rev=' + VARIANT.CORE_REV + '#' + VARIANT.CORE_REV},
             {'name': 'napi', 'version': '3.15.0', 'source': 'registry+fixture', 'checksum': VARIANT.CRATE_SHA, 'dependencies': ['napi-sys']},
             {'name': 'napi-sys', 'version': '3.4.1', 'source': 'registry+fixture', 'checksum': 'sys'},
         ]}

@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   contracts:
     uses: ./.github/workflows/native-npm-assembly-check.yml
@@ -55,7 +58,7 @@ jobs:
               shutil.copyfile(name, destination)
       - uses: actions/checkout@v4
         with:
-          ref: 562deb3fde092d63a78f359be095e5079929d0d1
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Restore metadata tooling without copying current binding APIs
         shell: python

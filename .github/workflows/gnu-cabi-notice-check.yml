@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
   LC_ALL: C
 
 jobs:
@@ -67,7 +68,7 @@ jobs:
           changed.update(subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '--', *protected], text=True).splitlines())
           if changed != set(overlay):
               raise SystemExit('GNU source changed beyond its notice hook/include')
-          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'target': os.environ['CABI_TARGET'], 'notice_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Original 0.8.1 parser APIs and reviewed dependency graph with C ABI notice metadata only; not historical published dependency evidence.'}
+          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'target': os.environ['CABI_TARGET'], 'notice_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Candidate 0.9.0 source with pinned git core c1d569f60b7f64fe94b5f022082a52c0bcac194e and C ABI notice metadata only; not historical published dependency evidence.'}
           (Path(os.environ['RUNNER_TEMP']) / 'gnu-cabi-source.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/setup-python@v5
         with:

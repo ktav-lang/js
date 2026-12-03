@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   wasm-notices:
@@ -70,7 +71,7 @@ jobs:
           script.write_bytes(packaged)
           record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'original_build_script_sha256': hashlib.sha256(original).hexdigest(), 'packaged_build_script_sha256': hashlib.sha256(packaged).hexdigest(), 'reviewed_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(), 'platform_documentation_overlay': {'path': 'root-docs/PLATFORM-README/overview/body-1.md', 'original_sha256': document_before, 'compiled_sha256': '35f1387f0566eea501c65a7f378076afe1a6d9f17725fd8168bf5fc21fa58a58'}, 'coverage': 'Audit-only Cargo/std prototype, not historical npm or non-Cargo runtime compliance.'}
           record['ffi_url_overlays'] = ffi_overlays
-          record['coverage'] = 'Original 0.8.1 parser/ABI with explicit resource, documentation and file-URL compatibility overlays. Not historical dependency or blanket SDK evidence.'
+          record['coverage'] = 'Candidate 0.9.0 parser/ABI with explicit resource, documentation and file-URL compatibility overlays. Not historical dependency or blanket SDK evidence.'
           (Path(os.environ['RUNNER_TEMP']) / 'wasm-source-provenance.json').write_text(json.dumps(record, sort_keys=True, indent=2))
           changed = subprocess.check_output(['git', 'diff', '--name-only', '--', 'Cargo.toml', 'crates', 'ts', 'tests/node', 'root-docs', 'package.json', 'package-lock.json'], text=True).splitlines()
           if set(changed) != {'root-docs/PLATFORM-README/overview/body-1.md', 'ts/ffi-bun.ts', 'ts/ffi-deno.ts'}:
@@ -194,7 +195,7 @@ jobs:
               shutil.copyfile(evidence / name, stage / name)
           shutil.copytree(evidence / 'ci', stage / 'ci')
           rows = [{'path': path.relative_to(stage).as_posix(), 'bytes': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()} for path in sorted(stage.rglob('*'), key=lambda path: path.relative_to(stage).as_posix()) if path.is_file()]
-          record = {'package': '@ktav-lang/ktav', 'version': '0.8.1', 'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'archive': archive.name, 'files': rows}
+          record = {'package': '@ktav-lang/ktav', 'version': '0.9.0', 'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'archive': archive.name, 'files': rows}
           (stage / 'main-package-manifest.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/upload-artifact@v4
         with:

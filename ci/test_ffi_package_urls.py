@@ -1,6 +1,7 @@
 """Проверить узкие original-source URI overlays без выполнения runtime code."""
 
 from pathlib import Path
+import os
 import sys
 import tempfile
 import unittest
@@ -8,6 +9,8 @@ from unittest.mock import patch as mock_patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+# Синтетический fixture ref — не утверждение о реальном коммите.
+os.environ.setdefault('KTAV_SOURCE_REF', 'd' * 40)
 import patch_ffi_package_urls as OVERLAY
 
 
@@ -74,7 +77,7 @@ class FfiUrlOverlayTests(unittest.TestCase):
 
     def test_wrong_project_revision_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
-            with mock_patch.object(OVERLAY.subprocess, 'check_output', return_value='0' * 40 + '\n'), self.assertRaisesRegex(ValueError, 'original 0.8.1'):
+            with mock_patch.object(OVERLAY.subprocess, 'check_output', return_value='0' * 40 + '\n'), self.assertRaisesRegex(ValueError, 'candidate source commit'):
                 OVERLAY.apply(Path(temporary))
 
 

@@ -39,7 +39,7 @@ def verify(archive_path, evidence, root):
         if files['package/' + name] != (root / name).read_bytes():
             raise ValueError('packed own license differs from source')
     package = json.loads(files['package/package.json'])
-    if package['name'] != '@ktav-lang/ktav' or package['version'] != '0.8.1':
+    if package['name'] != '@ktav-lang/ktav' or package['version'] != '0.9.0':
         raise ValueError('unexpected npm package identity')
     return {'package_sha256': hashlib.sha256(archive_path.read_bytes()).hexdigest(), 'notice_sha256': hashlib.sha256(expected).hexdigest(), 'wasm': {name: hashlib.sha256(files[name]).hexdigest() for name in sorted(wasm_names)}, 'inline_matches_web': True, 'coverage': 'Cargo/std notice prototype; non-Cargo runtime and historical packages not covered.'}
 

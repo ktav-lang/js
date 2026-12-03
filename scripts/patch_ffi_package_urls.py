@@ -1,4 +1,4 @@
-"""Применить только checksum-bound filesystem URL fix к original 0.8.1 FFI adapters."""
+"""Применить только checksum-bound filesystem URL fix к candidate FFI adapters."""
 
 import hashlib
 import json
@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-SOURCE = '562deb3fde092d63a78f359be095e5079929d0d1'
+import os
+SOURCE = os.environ['KTAV_SOURCE_REF']
 PINS = {'bun': '7ebb12ce7ccd4a9b3ccfc54783527354377405bf8ff1ce82e04d22f70f0ee77e', 'deno': '2defa121c8623a89b97805f4c2d9711d0cbe2f7a4e5a96729d84ce8cd5358cef'}
 IMPORT = b'import { ktavMessageError, toKtavError } from "./internal/api.js";'
 COMPILED = {'bun': '39c08412abcc4710f3db9578bd39e0a323e2e8c6bc718b824cc908eaf40334a9', 'deno': '6e7c0013ad64e85ce7a46e479fd6cddec0ec3bd1ffb0a51c901b00581e96bd0e'}
@@ -34,7 +35,7 @@ def patch(raw, runtime):
 
 def apply(root):
     if subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip() != SOURCE:
-        raise ValueError('FFI compatibility overlay requires original 0.8.1 source')
+        raise ValueError('FFI compatibility overlay requires the candidate source commit')
     rows = []
     prepared = []
     for runtime in PINS:

@@ -54,11 +54,12 @@ def prepare(evidence):
         raise ValueError('JS evidence must be new and outside source')
     lock = root / 'Cargo.lock'
     original, lock_provenance = reviewed_lock(root)
-    core = [item for item in tomllib.loads(original.decode())['package'] if item['name'] == 'ktav']
-    if len(core) != 1 or core[0]['version'] != '0.8.1' or core[0].get('checksum') != '7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5' or core[0].get('source') != 'registry+https://github.com/rust-lang/crates.io-index':
-        raise ValueError('unexpected JS registry core source')
-    raw = subprocess.check_output(['cargo', 'metadata', '--locked', '--all-features', '--format-version', '1'])
+    from native_npm_payload import candidate_lock_identity
+    raw = subprocess.check_output(['cargo', 'metadata', '--all-features', '--format-version', '1'])
     metadata = json.loads(raw)
+    candidate = lock.read_bytes()
+    candidate_lock_identity(candidate)
+    candidate_lock_sha = hashlib.sha256(candidate).hexdigest()
     own = [item for item in metadata['packages'] if item.get('source') is None]
     if {item['name'] for item in own} != {'ktav-cabi', 'ktav-napi', 'ktav-wasm'}:
         raise ValueError('unexpected JS workspace packages')
@@ -74,7 +75,7 @@ def prepare(evidence):
                 shutil.copyfile(source, target)
     evidence.mkdir()
     (evidence / 'metadata.json').write_bytes(raw)
-    (evidence / 'Cargo.lock').write_bytes(original)
+    (evidence / 'Cargo.lock').write_bytes(candidate)
     (evidence / 'rustc.txt').write_bytes(subprocess.check_output(['rustc', '--version', '--verbose']))
     sysroot = subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()
     shutil.copyfile(Path(sysroot) / 'share/doc/rust/COPYRIGHT-library.html', evidence / 'COPYRIGHT-library.html')
@@ -87,11 +88,12 @@ def prepare(evidence):
     bundle = json.loads(_build(evidence))
     bundle['rust_compiler_builtins'] = stage_compiler(root, evidence, bundle['rustc'])
     bundle['source_license_supplements'] = provenance
-    bundle['resolution_origin'] = 'Pinned reviewed CI build graph for JS source 0.8.1; not historical published dependency evidence.'
+    bundle['resolution_origin'] = 'Candidate 0.9.0 graph resolved from the pinned git core c1d569f60b7f64fe94b5f022082a52c0bcac194e; reviewed 0.8.1 lock provenance retained as the license baseline. Not historical published dependency evidence.'
     bundle['reviewed_build_lock'] = lock_provenance
+    bundle['candidate_lock_sha256'] = candidate_lock_sha
     data = (json.dumps(bundle, ensure_ascii=False, sort_keys=True, indent=2) + '\n').encode()
     payload = gzip.compress(data, mtime=0)
-    if len(data) > 64 * 1024 * 1024 or len(payload) > 4 * 1024 * 1024 or lock.read_bytes() != original:
+    if len(data) > 64 * 1024 * 1024 or len(payload) > 4 * 1024 * 1024 or lock.read_bytes() != candidate:
         raise ValueError('JS notice bounds exceeded or lock changed')
     (evidence / 'NOTICE.json').write_bytes(data)
     (evidence / 'NOTICE.json.gz').write_bytes(payload)

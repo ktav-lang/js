@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   napi-link-inputs:
@@ -65,7 +66,7 @@ jobs:
           if set(changed) != set(overlay):
               raise SystemExit('binding overlay must contain exactly the two reviewed resource files')
           binding_overlay = {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}
-          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': binding_overlay, 'napi_build_rs_sha256': binding_overlay['crates/napi/build.rs']['compiled_sha256'], 'reviewed_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(), 'coverage': 'Original source with two explicit private resource changes; not historical package evidence or completed npm delivery.'}
+          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': binding_overlay, 'napi_build_rs_sha256': binding_overlay['crates/napi/build.rs']['compiled_sha256'], 'reviewed_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(), 'coverage': 'Candidate 0.9.0 source with pinned git core c1d569f60b7f64fe94b5f022082a52c0bcac194e; not historical package evidence or completed npm delivery.'}
           (Path(os.environ['RUNNER_TEMP']) / 'napi-source-provenance.json').write_text(json.dumps(record, sort_keys=True, indent=2))
       - uses: actions/setup-node@v4
         with:

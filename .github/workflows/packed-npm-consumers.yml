@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
 
+env:
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   native:
     name: Packed consumers / ${{ matrix.rid }}
@@ -47,7 +50,7 @@ jobs:
           shutil.copyfile('scripts/consume_packed_native.mjs', destination)
       - uses: actions/checkout@v4
         with:
-          ref: 562deb3fde092d63a78f359be095e5079929d0d1
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: recursive
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -118,7 +121,7 @@ jobs:
           shutil.copyfile('scripts/consume_packed_native.mjs', destination)
       - uses: actions/checkout@v4
         with:
-          ref: 562deb3fde092d63a78f359be095e5079929d0d1
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: recursive
           persist-credentials: false
       - uses: actions/setup-python@v5
