@@ -2,11 +2,14 @@
 
 import copy
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+# Синтетический fixture ref — не утверждение о реальном коммите.
+os.environ.setdefault('KTAV_SOURCE_REF', 'c' * 40)
 SPEC = importlib.util.spec_from_file_location('variant', ROOT / 'scripts/windows_gnu_napi_variant.py')
 VARIANT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(VARIANT)
@@ -16,7 +19,7 @@ FIXTURES = ROOT / 'ci/fixtures/windows-gnu-napi'
 class VariantTests(unittest.TestCase):
     def locks(self):
         before = {'version': 3, 'package': [
-            {'name': 'ktav', 'version': '0.8.1', 'source': 'registry+fixture', 'checksum': 'core'},
+            {'name': 'ktav', 'version': '0.9.0', 'source': 'git+https://github.com/ktav-lang/rust?rev=' + VARIANT.CORE_REV + '#' + VARIANT.CORE_REV},
             {'name': 'napi', 'version': '3.15.0', 'source': 'registry+fixture', 'checksum': VARIANT.CRATE_SHA, 'dependencies': ['napi-sys']},
             {'name': 'napi-sys', 'version': '3.4.1', 'source': 'registry+fixture', 'checksum': 'sys'},
         ]}
@@ -27,27 +30,34 @@ class VariantTests(unittest.TestCase):
         return before, after
 
     def test_only_first_party_setup_call_changes(self):
-        original = (FIXTURES / 'project-build.rs.txt').read_bytes()
+        # Кандидат 0.9: committed build.rs с in-tree notice сборкой.
+        original = (ROOT / 'crates/napi/build.rs').read_bytes()
+        self.assertEqual(VARIANT.sha(original), VARIANT.CANDIDATE_BUILD_SHA)
         changed = VARIANT.patch_project(original)
         self.assertIn(b'CARGO_CFG_TARGET_OS', changed)
         self.assertIn(b'CARGO_CFG_TARGET_ENV', changed)
         self.assertEqual(changed.count(b'napi_build::setup();'), 1)
+        # In-tree notice сборка сохраняется дословно.
+        self.assertIn(b'KTAV-NOTICES-GZIP-v1', changed)
+        self.assertEqual(changed.count(VARIANT.GUARD_NEW), 1)
+        self.assertEqual(changed.replace(VARIANT.GUARD_NEW, b'    napi_build::setup();', 1), original)
         self.assertNotEqual(VARIANT.sha(changed), VARIANT.sha(original))
 
     def test_only_existing_dependency_feature_is_activated(self):
-        original = (FIXTURES / 'project-Cargo.toml.txt').read_bytes()
+        original = (ROOT / 'crates/napi/Cargo.toml').read_bytes()
+        self.assertEqual(VARIANT.sha(original), VARIANT.MANIFEST_SHA)
         changed = VARIANT.patch_manifest(original)
         self.assertEqual(changed.replace(b', "dyn-symbols"', b''), original)
         self.assertIn(b'default-features = false', changed)
 
     def test_unknown_first_party_inputs_are_rejected(self):
-        for patch, name in [(VARIANT.patch_project, 'project-build.rs.txt'), (VARIANT.patch_manifest, 'project-Cargo.toml.txt')]:
+        for patch, name in [(VARIANT.patch_project, 'crates/napi/build.rs'), (VARIANT.patch_manifest, 'crates/napi/Cargo.toml')]:
             with self.subTest(name=name):
                 with self.assertRaisesRegex(ValueError, 'unreviewed first-party'):
-                    patch((FIXTURES / name).read_bytes() + b'changed')
+                    patch((ROOT / name).read_bytes() + b'changed')
 
     def test_already_patched_manifest_is_rejected(self):
-        changed = VARIANT.patch_manifest((FIXTURES / 'project-Cargo.toml.txt').read_bytes())
+        changed = VARIANT.patch_manifest((ROOT / 'crates/napi/Cargo.toml').read_bytes())
         with self.assertRaisesRegex(ValueError, 'unreviewed first-party'):
             VARIANT.patch_manifest(changed)
 

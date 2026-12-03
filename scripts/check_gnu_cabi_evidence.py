@@ -8,7 +8,7 @@ import struct
 import subprocess
 import sys
 
-FUNCTIONS = {'ktav_loads', 'ktav_loads_strict', 'ktav_dumps', 'ktav_dumps_force_strings', 'ktav_emit_canonical', 'ktav_format', 'ktav_canonical_from_source', 'ktav_free', 'ktav_version', 'ktav_abi_version'}
+FUNCTIONS = {'ktav_loads', 'ktav_loads_strict', 'ktav_dumps', 'ktav_dumps_force_strings', 'ktav_emit_canonical', 'ktav_format', 'ktav_canonical_from_source', 'ktav_free', 'ktav_version', 'ktav_abi_version', 'ktav_edit_value', 'ktav_edit_value_segments', 'ktav_insert_value', 'ktav_insert_value_segments', 'ktav_remove_value', 'ktav_remove_value_segments', 'ktav_rename_key', 'ktav_rename_key_segments'}
 OS_LIBRARIES = {'libc.so.6', 'libm.so.6', 'libpthread.so.0', 'libdl.so.2', 'librt.so.1', 'ld-linux-x86-64.so.2', 'ld-linux-aarch64.so.1'}
 
 
@@ -45,7 +45,7 @@ def exports(text):
             symbols[fields[0]] = fields[1]
     calls = {name for name in symbols if name.startswith('ktav_')}
     if calls != FUNCTIONS or any(symbols[name].upper() != 'T' for name in calls):
-        raise ValueError('original callable GNU C ABI exports differ')
+        raise ValueError('callable GNU ABI 2 exports differ')
     if symbols.get('KTAV_THIRD_PARTY_NOTICES') not in {'R', 'D'}:
         raise ValueError('immutable C ABI resource export missing')
     return sorted(calls)

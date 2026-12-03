@@ -358,19 +358,36 @@ export function reindent(doc: string, indent: string, eol: string): string {
     const out: string[] = [];
     let inVerbatim = false;
     for (let i = 0; i < lines.length; i++) {
+        const inside = inVerbatim;
         let line = lines[i]!;
-        if (line.startsWith("    ")) line = line.slice(4);
         const trimmedEnd = line.replace(/^[\t ]+/, "").replace(/[\t ]+$/, "");
-        const verbatimOpen = line.endsWith("((");
-        const verbatimClose = trimmedEnd === "))";
+        const verbatimOpen = !inside && line.endsWith("((");
+        const verbatimClose = inside && trimmedEnd === "))";
         if (i > 0) {
             out.push(eol);
-            const skipPrefix = inVerbatim || line.length === 0;
-            if (!skipPrefix) out.push(indent);
+            if (!inside && line.length > 0) out.push(indent);
         }
-        out.push(line);
-        if (verbatimOpen) inVerbatim = true;
-        else if (verbatimClose) inVerbatim = false;
+        if (inside) {
+            // Verbatim interiors are data: never strip or re-prefix.
+            // Only the rendered `))` closer (a line whose trimmed form
+            // is exactly `))` cannot be data — the encoder rejects it)
+            // is structural: drop exactly one base render indent unit
+            // (it is emitted at pair level, e.g. 8 spaces) and add the
+            // target indent, like every other structural line. Interior
+            // data lines keep both their leading spaces and no prefix
+            // (Rust oracle 1f7c717: `        ))` under a four-space
+            // block parent).
+            if (verbatimClose) {
+                if (line.startsWith("    ")) line = line.slice(4);
+                out.push(indent);
+            }
+            out.push(line);
+            if (verbatimClose) inVerbatim = false;
+        } else {
+            if (line.startsWith("    ")) line = line.slice(4);
+            out.push(line);
+            if (verbatimOpen) inVerbatim = true;
+        }
     }
     return out.join("");
 }

@@ -15,6 +15,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+# Синтетический fixture ref — не утверждение о реальном коммите.
+os.environ.setdefault('KTAV_SOURCE_REF', 'b' * 40)
 import native_npm_payload as PAYLOAD
 import assemble_native_npm as ASSEMBLY
 import check_native_npm as PACKED
@@ -38,7 +40,7 @@ class PayloadTests(unittest.TestCase):
         evidence.mkdir()
         for name in PAYLOAD.LICENSES:
             (root / name).write_bytes((ROOT / name).read_bytes())
-        lock = ('version = 3\n\n[[package]]\nname = "ktav"\nversion = "0.8.1"\nchecksum = "' + PAYLOAD.CORE + '"\n').encode()
+        lock = ('version = 3\n\n[[package]]\nname = "ktav"\nversion = "0.9.0"\nsource = "git+https://github.com/ktav-lang/rust?rev=' + PAYLOAD.CORE_REV + '#' + PAYLOAD.CORE_REV + '"\n').encode()
         rustc = 'rustc 1.99.1 (fixture)\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\nrelease: 1.99.1\nLLVM version: 23.1.1\n'
         compiler = stage_compiler(ROOT, evidence, rustc)
         notice = (json.dumps({'schema_version': 1, 'cargo_lock_sha256': PAYLOAD.sha(lock), 'rustc': rustc, 'rust_compiler_builtins': compiler}) + '\n').encode()
@@ -67,7 +69,7 @@ class PayloadTests(unittest.TestCase):
 
     def create_payload(self, temporary):
         root, evidence, output, lock = self.fixture(temporary)
-        with cwd(root), patch.object(PAYLOAD, 'LOCK', lock):
+        with cwd(root), contextlib.nullcontext():
             PAYLOAD.stage(evidence, output, 'darwin-x64', 'napi')
         return root, evidence, output, lock
 
@@ -80,7 +82,7 @@ class PayloadTests(unittest.TestCase):
     def test_complete_payload_retains_bytes_and_only_explicit_roles(self):
         with tempfile.TemporaryDirectory() as temporary:
             root, evidence, output, lock = self.create_payload(temporary)
-            with patch.object(PAYLOAD, 'LOCK', lock):
+            with contextlib.nullcontext():
                 document = PAYLOAD.contract(output, 'darwin-x64', 'napi')
             self.assertEqual(document['actual_target'], 'x86_64-apple-darwin')
             self.assertEqual(document['package_binary'], 'ktav.darwin-x64.node')
@@ -94,7 +96,7 @@ class PayloadTests(unittest.TestCase):
             root, evidence, output, lock = self.create_payload(temporary)
             (output / 'legal/COPYRIGHT-library.html').unlink()
             self.refresh_manifest(output)
-            with patch.object(PAYLOAD, 'LOCK', lock), self.assertRaisesRegex(ValueError, 'mandatory native legal/source role set differs'):
+            with contextlib.nullcontext(), self.assertRaisesRegex(ValueError, 'mandatory native legal/source role set differs'):
                 PAYLOAD.contract(output, 'darwin-x64', 'napi')
 
     def test_changed_file_bytes_fail_manifest_verification(self):
@@ -110,7 +112,7 @@ class PayloadTests(unittest.TestCase):
             notice = (output / 'legal/NOTICE.json').read_bytes()
             (output / 'legal/NOTICE.json.gz').write_bytes(gzip.compress(notice, mtime=1))
             self.refresh_manifest(output)
-            with patch.object(PAYLOAD, 'LOCK', lock), self.assertRaisesRegex(ValueError, 'actual resource identity differs'):
+            with contextlib.nullcontext(), self.assertRaisesRegex(ValueError, 'actual resource identity differs'):
                 PAYLOAD.contract(output, 'darwin-x64', 'napi')
 
     def test_wrong_cpu_is_rejected_before_payload_staging(self):
@@ -120,7 +122,7 @@ class PayloadTests(unittest.TestCase):
             raw = bytearray(binary.read_bytes())
             struct.pack_into('<I', raw, 4, 0x100000C)
             binary.write_bytes(raw)
-            with cwd(root), patch.object(PAYLOAD, 'LOCK', lock), self.assertRaisesRegex(ValueError, 'Mach-O CPU/library kind differs'):
+            with cwd(root), contextlib.nullcontext(), self.assertRaisesRegex(ValueError, 'Mach-O CPU/library kind differs'):
                 PAYLOAD.stage(evidence, output, 'darwin-x64', 'napi')
             self.assertFalse(output.exists())
 
@@ -158,7 +160,7 @@ class PayloadTests(unittest.TestCase):
             root, evidence, output, lock = self.fixture(temporary)
             output.mkdir()
             (output / 'keep').write_bytes(b'keep')
-            with cwd(root), patch.object(PAYLOAD, 'LOCK', lock), self.assertRaises(FileExistsError):
+            with cwd(root), contextlib.nullcontext(), self.assertRaises(FileExistsError):
                 PAYLOAD.stage(evidence, output, 'darwin-x64', 'napi')
             self.assertEqual((output / 'keep').read_bytes(), b'keep')
 
@@ -166,12 +168,12 @@ class PayloadTests(unittest.TestCase):
         inputs = {}
         for role in ['napi', 'cabi']:
             root, evidence, output, lock = self.fixture(temporary, role)
-            with cwd(root), patch.object(PAYLOAD, 'LOCK', lock):
+            with cwd(root), contextlib.nullcontext():
                 PAYLOAD.stage(evidence, output, 'darwin-x64', role)
             inputs[role] = output
         template = root / 'template'
         template.mkdir()
-        metadata = {'name': '@ktav-lang/js-darwin-x64', 'version': '0.8.1', 'license': 'MIT OR Apache-2.0', 'main': 'ktav.darwin-x64.node', 'cpu': ['x64'], 'os': ['darwin'], 'files': ['ktav.darwin-x64.node', 'libktav_cabi.dylib']}
+        metadata = {'name': '@ktav-lang/js-darwin-x64', 'version': '0.9.0', 'license': 'MIT OR Apache-2.0', 'main': 'ktav.darwin-x64.node', 'cpu': ['x64'], 'os': ['darwin'], 'files': ['ktav.darwin-x64.node', 'libktav_cabi.dylib']}
         (template / 'package.json').write_text(json.dumps(metadata), encoding='utf-8')
         for name in ASSEMBLY.DOCS:
             (template / name).write_text('fixture documentation: ' + name, encoding='utf-8')
@@ -180,7 +182,7 @@ class PayloadTests(unittest.TestCase):
     def test_assembler_preserves_two_distinct_complete_role_trees(self):
         with tempfile.TemporaryDirectory() as temporary:
             root, inputs, template, output, lock = self.assembled_fixture(temporary)
-            with patch.object(PAYLOAD, 'LOCK', lock):
+            with contextlib.nullcontext():
                 result = ASSEMBLY.assemble_platform('darwin-x64', inputs, template, output)
                 ASSEMBLY.verify_platform(output, 'darwin-x64')
             self.assertEqual(set(result['roles']), {'napi', 'cabi'})
@@ -195,7 +197,7 @@ class PayloadTests(unittest.TestCase):
     def test_assembler_rejects_dropped_legal_role_even_after_all_manifest_updates(self):
         with tempfile.TemporaryDirectory() as temporary:
             root, inputs, template, output, lock = self.assembled_fixture(temporary)
-            with patch.object(PAYLOAD, 'LOCK', lock):
+            with contextlib.nullcontext():
                 ASSEMBLY.assemble_platform('darwin-x64', inputs, template, output)
             (output / 'third_party/napi/COPYRIGHT-library.html').unlink()
             source_path = output / 'third_party/napi/producer-role-manifest.json'
@@ -207,7 +209,7 @@ class PayloadTests(unittest.TestCase):
             manifest['roles']['napi']['producer_manifest_sha256'] = PAYLOAD.sha(source_path.read_bytes())
             manifest['files'] = [item for item in PAYLOAD.files(output) if item['path'] != manifest_path.name]
             manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
-            with patch.object(PAYLOAD, 'LOCK', lock), self.assertRaisesRegex(ValueError, 'mandatory native legal/source role set differs'):
+            with contextlib.nullcontext(), self.assertRaisesRegex(ValueError, 'mandatory native legal/source role set differs'):
                 ASSEMBLY.verify_platform(output, 'darwin-x64')
 
     def test_assembler_rejects_metadata_version_or_dependency_drift(self):
@@ -218,7 +220,7 @@ class PayloadTests(unittest.TestCase):
                 metadata = json.loads(path.read_bytes())
                 metadata[field] = value
                 path.write_text(json.dumps(metadata), encoding='utf-8')
-                with patch.object(PAYLOAD, 'LOCK', lock), self.assertRaisesRegex(ValueError, 'identity differs|must not fetch'):
+                with contextlib.nullcontext(), self.assertRaisesRegex(ValueError, 'identity differs|must not fetch'):
                     ASSEMBLY.assemble_platform('darwin-x64', inputs, template, output)
                 self.assertFalse(output.exists())
 
@@ -255,7 +257,7 @@ class PayloadTests(unittest.TestCase):
     def test_actual_native_tarball_retains_both_complete_roles(self):
         with tempfile.TemporaryDirectory() as temporary:
             root, inputs, template, output, lock = self.assembled_fixture(temporary)
-            with patch.object(PAYLOAD, 'LOCK', lock):
+            with contextlib.nullcontext():
                 ASSEMBLY.assemble_platform('darwin-x64', inputs, template, output)
                 archive = root / 'package.tgz'
                 with tarfile.open(archive, 'w:gz') as packed:

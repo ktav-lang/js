@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
   LC_ALL: C
   NODE_MUSL_IMAGE: node@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914
 
@@ -93,9 +94,13 @@ jobs:
           protected = ['Cargo.toml', 'crates', 'tests', 'root-docs', 'package.json', 'package-lock.json']
           changed = set(subprocess.check_output(['git', 'diff', '--name-only', '--', *protected], text=True).splitlines())
           changed.update(subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '--', *protected], text=True).splitlines())
-          if changed != set(overlay):
-              raise SystemExit('musl source changed beyond four native notice files')
-          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'target': os.environ['MUSL_TARGET'], 'notice_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Original 0.8.1 source with NAPI/CABI notices; conservative runtime collection only, actual retained input review remains required.'}
+          # Кандидат 0.9: notice hooks уже в дереве, overlay — no-op.
+          if changed:
+              raise SystemExit('candidate source must stay byte-identical: notice hooks are committed')
+          for name in overlay:
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest() != baseline[name]:
+                  raise SystemExit('candidate hook bytes differ from the reviewed PR head')
+          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'target': os.environ['MUSL_TARGET'], 'notice_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Candidate 0.9.0 source with NAPI/CABI notices; conservative runtime collection only, actual retained input review remains required.'}
           (Path(os.environ['RUNNER_TEMP']) / 'musl-notice-source.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/setup-python@v5
         with:
@@ -139,10 +144,12 @@ jobs:
           for name in ['LICENSE-MIT', 'LICENSE-APACHE']:
               shutil.copyfile(name, evidence / name)
           shutil.copyfile('package-lock.json', evidence / 'npm-lock-source.json')
+          # Строгая проверка committed lock ДО установки.
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], check=True)
           subprocess.run(['npm', 'install', '--ignore-scripts', '--no-audit', '--no-fund'], check=True)
           subprocess.run(['git', 'diff', '--exit-code', '--', 'package.json'], check=True)
           shutil.copyfile('package-lock.json', evidence / 'npm-lock-resolved.json')
-          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], check=True)
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs', '--resolved'], check=True)
           subprocess.run(['node', '-e', 'if(require("@napi-rs/cli/package.json").version!=="3.6.2")throw new Error("NAPI CLI version requires review")'], check=True)
           subprocess.run(['npm', 'run', 'build:ts'], check=True)
       - name: Build both musl roles and collect actual input evidence

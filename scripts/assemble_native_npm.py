@@ -17,7 +17,7 @@ def package_identity(metadata, rid):
     target, binary = identity(rid, 'napi')
     os_name = 'win32' if rid.startswith('win32-') else 'darwin' if rid.startswith('darwin-') else 'linux'
     arch = 'arm64' if target.startswith('aarch64-') else 'x64'
-    if metadata['name'] != '@ktav-lang/js-' + rid or metadata['version'] != '0.8.1' or metadata.get('license') != 'MIT OR Apache-2.0' or metadata.get('main') != binary or metadata.get('cpu') != [arch] or metadata.get('os') != [os_name]:
+    if metadata['name'] != '@ktav-lang/js-' + rid or metadata['version'] != '0.9.0' or metadata.get('license') != 'MIT OR Apache-2.0' or metadata.get('main') != binary or metadata.get('cpu') != [arch] or metadata.get('os') != [os_name]:
         raise ValueError('original platform package identity differs')
     if any(metadata.get(name) for name in ['scripts', 'dependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies']):
         raise ValueError('native platform package must not fetch runtime dependencies or run lifecycle scripts')
@@ -56,7 +56,7 @@ def assemble_platform(rid, inputs, template, output):
     required = [identity(rid, role)[1] for role in ['napi', 'cabi']] + list(LICENSES) + DOCS + ['third_party/', 'native-package-manifest.json']
     metadata['files'] = list(dict.fromkeys([*metadata['files'], *required]))
     (output / 'package.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    manifest = {'schema_version': 1, 'package': metadata['name'], 'version': '0.8.1', 'rid': rid, 'source_ref': SOURCE, 'tooling_ref': records['napi']['tooling_ref'], 'roles': roles, 'files': files(output), 'scope': 'Actual npm platform layout with distinct complete NAPI/CABI legal and source roles. Windows msvc package names remain compatibility identifiers, not compiler-target claims.'}
+    manifest = {'schema_version': 1, 'package': metadata['name'], 'version': '0.9.0', 'rid': rid, 'source_ref': SOURCE, 'tooling_ref': records['napi']['tooling_ref'], 'roles': roles, 'files': files(output), 'scope': 'Actual npm platform layout with distinct complete NAPI/CABI legal and source roles. Windows msvc package names remain compatibility identifiers, not compiler-target claims.'}
     (output / 'native-package-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + '\n', encoding='utf-8')
     verify_platform(output, rid)
     return manifest
@@ -66,7 +66,7 @@ def verify_platform(root, rid):
     document = json.loads(read(root / 'native-package-manifest.json', 4 * 1024 * 1024))
     metadata = json.loads(read(root / 'package.json', 1024 * 1024))
     package_identity(metadata, rid)
-    if document['schema_version'] != 1 or document['rid'] != rid or document['package'] != metadata['name'] or document['version'] != '0.8.1' or document['source_ref'] != SOURCE or set(document['roles']) != {'napi', 'cabi'}:
+    if document['schema_version'] != 1 or document['rid'] != rid or document['package'] != metadata['name'] or document['version'] != '0.9.0' or document['source_ref'] != SOURCE or set(document['roles']) != {'napi', 'cabi'}:
         raise ValueError('assembled platform manifest identity differs')
     rows = document['files']
     if len(rows) != len({item['path'] for item in rows}) or sorted(rows, key=lambda item: item['path']) != [item for item in files(root) if item['path'] != 'native-package-manifest.json']:
@@ -133,7 +133,7 @@ def assemble(payloads, templates, output):
         records.append(assemble_platform(rid, inputs, templates / rid, output / rid))
     if len({item['tooling_ref'] for item in records}) != 1:
         raise ValueError('platform producer tooling identities differ')
-    print(json.dumps({'packages': len(records), 'source_ref': SOURCE, 'tooling_ref': records[0]['tooling_ref'], 'version': '0.8.1'}))
+    print(json.dumps({'packages': len(records), 'source_ref': SOURCE, 'tooling_ref': records[0]['tooling_ref'], 'version': '0.9.0'}))
 
 
 if __name__ == '__main__':

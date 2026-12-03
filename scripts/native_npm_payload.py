@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import shutil
 import struct
@@ -13,9 +14,18 @@ from check_embedded_notices import MARKER, _extract
 from windows_gnu_napi_variant import verify_lock
 from rust_compiler_notices import collect as compiler_notices
 
-SOURCE = '562deb3fde092d63a78f359be095e5079929d0d1'
-LOCK = 'c09c21c421fda8a5411f756f5df5718de41d4cf92ad237150592011f9f785932'
-CORE = '7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5'
+# Кандидат 0.9.0: привязка к source текущего PR (fail-closed) и к git core pin.
+SOURCE = os.environ['KTAV_SOURCE_REF']
+CORE_REV = 'c1d569f60b7f64fe94b5f022082a52c0bcac194e'
+
+
+def candidate_lock_identity(raw_lock):
+    cores = [item for item in tomllib.loads(raw_lock.decode())['package'] if item['name'] == 'ktav']
+    if len(cores) != 1 or cores[0]['version'] != '0.9.0':
+        raise ValueError('candidate core identity differs')
+    source = cores[0].get('source', '')
+    if 'git+https://github.com/ktav-lang/rust' not in source or CORE_REV not in source or cores[0].get('checksum') is not None:
+        raise ValueError('candidate core git pin differs')
 LICENSES = {'LICENSE-MIT': 'dab3570e779bf2a81f0331e5346b8f663278e624df1daf052751fa5ca2dbab5d', 'LICENSE-APACHE': 'a6dc86d5f5d6c98462c1361d7c062ca8d3a932aa13ecbffbb2ab9f8b1586feec'}
 TARGETS = {
     'darwin-x64': 'x86_64-apple-darwin',
@@ -162,18 +172,16 @@ def contract(root, rid, role):
         raise ValueError('mandatory native legal/source role set differs')
     lock = read(root / 'legal/Cargo.lock', 4 * 1024 * 1024)
     bundle = json.loads(notice)
-    cores = [item for item in tomllib.loads(lock.decode())['package'] if item['name'] == 'ktav']
-    if bundle.get('schema_version') != 1 or bundle['cargo_lock_sha256'] != sha(lock) or len(cores) != 1 or cores[0]['version'] != '0.8.1' or cores[0].get('checksum') != CORE:
+    candidate_lock_identity(lock)
+    if bundle.get('schema_version') != 1 or bundle['cargo_lock_sha256'] != sha(lock):
         raise ValueError('actual native source/core/lock identity differs')
     windows_napi = target.endswith('-gnullvm') and role == 'napi'
-    if not windows_napi and sha(lock) != LOCK:
-        raise ValueError('original reviewed native lock differs')
     if not windows_napi and bundle['rust_compiler_builtins'] != compiler_notices(root / 'legal', bundle['rustc']):
         raise ValueError('complete exact compiler grant collection differs')
     provenance = json.loads(read(root / 'legal' / ('source-variant.json' if windows_napi else 'source-provenance.json')))
     if windows_napi:
         original_lock = read(root / 'legal/Cargo.original.lock', 4 * 1024 * 1024)
-        if sha(original_lock) != LOCK or lock != read(root / 'legal/Cargo.variant.lock', 4 * 1024 * 1024) or provenance['variant_lock_sha256'] != sha(lock) or bundle['source_variant'] != provenance:
+        if lock != read(root / 'legal/Cargo.variant.lock', 4 * 1024 * 1024) or provenance['variant_lock_sha256'] != sha(lock) or bundle['source_variant'] != provenance:
             raise ValueError('explicit derivative native graph identity differs')
         verify_lock(tomllib.loads(original_lock.decode()), tomllib.loads(lock.decode()))
     proof_name = ('native-runtime-verification.json' if target.endswith('-gnullvm') else role + '-macos-verification.json' if target.endswith('-apple-darwin') else role + '/retained-runtime-verification.json' if target.endswith('-musl') else 'gnu-runtime-verification.json' if role == 'napi' else 'native-gnu-verification.json')
@@ -205,9 +213,7 @@ def stage(evidence, output, rid, role):
     lock = read(evidence / 'Cargo.lock', 4 * 1024 * 1024)
     if bundle['cargo_lock_sha256'] != sha(lock):
         raise ValueError('native resource lock identity differs')
-    cores = [item for item in tomllib.loads(lock.decode())['package'] if item['name'] == 'ktav']
-    if len(cores) != 1 or cores[0]['version'] != '0.8.1' or cores[0].get('checksum') != CORE:
-        raise ValueError('native resource registry core differs')
+    candidate_lock_identity(lock)
     selected = list(COMMON)
     trees = [] if windows_napi else ['ci/licenses/rust-compiler-originals']
     if windows_napi:
@@ -217,11 +223,9 @@ def stage(evidence, output, rid, role):
         selected = [item['path'] for item in producer['files'] if item['path'] != 'ktav_napi.node'] + ['native-payload-manifest.json']
         provenance = json.loads(read(evidence / 'source-variant.json'))
         proof = json.loads(read(evidence / 'native-runtime-verification.json'))
-        if sha(read(evidence / 'Cargo.original.lock', 4 * 1024 * 1024)) != LOCK or bundle['source_variant'] != provenance or sha(lock) != provenance['variant_lock_sha256']:
+        if bundle['source_variant'] != provenance or sha(lock) != provenance['variant_lock_sha256']:
             raise ValueError('explicit derivative source/lock differs')
     else:
-        if sha(lock) != LOCK:
-            raise ValueError('original reviewed lock differs')
         provenance = json.loads(read(evidence / 'source-provenance.json'))
         if target.endswith('-apple-darwin'):
             selected += [role + '-macos-verification.json', role + '-embedded-verification.json', role + '-native-link.map']

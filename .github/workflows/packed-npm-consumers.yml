@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
 
+env:
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   native:
     name: Packed consumers / ${{ matrix.rid }}
@@ -47,7 +50,7 @@ jobs:
           shutil.copyfile('scripts/consume_packed_native.mjs', destination)
       - uses: actions/checkout@v4
         with:
-          ref: 562deb3fde092d63a78f359be095e5079929d0d1
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: recursive
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -118,7 +121,7 @@ jobs:
           shutil.copyfile('scripts/consume_packed_native.mjs', destination)
       - uses: actions/checkout@v4
         with:
-          ref: 562deb3fde092d63a78f359be095e5079929d0d1
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: recursive
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -178,7 +181,7 @@ jobs:
           work.mkdir()
           image = 'node@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914'
           subprocess.run(['docker', 'pull', '--platform', os.environ['PACKED_PLATFORM'], image], check=True)
-          result = subprocess.run(['docker', 'run', '--rm', '--platform', os.environ['PACKED_PLATFORM'], '--network', 'none', '--mount', 'type=bind,source=' + str(root / 'packed-release') + ',target=/artifacts,readonly', '--mount', 'type=bind,source=' + str(Path.cwd()) + ',target=/source,readonly', '--mount', 'type=bind,source=' + str(tools) + ',target=/tools,readonly', '--mount', 'type=bind,source=' + str(work) + ',target=/work', '--workdir', '/work', '--env', 'RUNNER_ARCH=' + os.environ['RUNNER_ARCH'], '--env', 'BUN_EXECUTABLE=/tools/bun', image, 'node', '/tools/consume_packed_native.mjs', '/artifacts', '/source', '/work/ktav packed consumer', os.environ['PACKED_RID']], capture_output=True)
+          result = subprocess.run(['docker', 'run', '--rm', '--platform', os.environ['PACKED_PLATFORM'], '--network', 'none', '--mount', 'type=bind,source=' + str(root / 'packed-release') + ',target=/artifacts,readonly', '--mount', 'type=bind,source=' + str(Path.cwd()) + ',target=/source,readonly', '--mount', 'type=bind,source=' + str(tools) + ',target=/tools,readonly', '--mount', 'type=bind,source=' + str(work) + ',target=/work', '--workdir', '/work', '--env', 'KTAV_SOURCE_REF', '--env', 'RUNNER_ARCH=' + os.environ['RUNNER_ARCH'], '--env', 'BUN_EXECUTABLE=/tools/bun', image, 'node', '/tools/consume_packed_native.mjs', '/artifacts', '/source', '/work/ktav packed consumer', os.environ['PACKED_RID']], capture_output=True)
           import sys
           sys.stdout.buffer.write(result.stdout)
           sys.stderr.buffer.write(result.stderr)

@@ -45,6 +45,14 @@ test('requires reviewed optional packages to match registry and local metadata',
   assert.notEqual(checkLock(lock({ [entry]: { optional: true } }), { optionalDependencies: { [name]: '^0.8.1' } }).failures.length, 0);
 });
 
+test('only defers known 0.9 platform entries in the resolved graph', () => {
+  const candidate = { version: '0.9.0', optionalDependencies: { [name]: '0.9.0' } };
+  assert.equal(checkLock(lock({}), candidate, true).pending.length, 1);
+  assert.equal(checkLock(lock({}), candidate).failures.length, 1);
+  const unknown = { ...candidate, optionalDependencies: { '@ktav-lang/js-other': '0.9.0' } };
+  assert.equal(checkLock(lock({}), unknown, true).failures.length, 1);
+});
+
 test('checks an independent npm project from a specified directory', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ktav-license-test-'));
   writeFileSync(join(dir, 'package.json'), '{}');

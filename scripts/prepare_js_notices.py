@@ -54,9 +54,8 @@ def prepare(evidence):
         raise ValueError('JS evidence must be new and outside source')
     lock = root / 'Cargo.lock'
     original, lock_provenance = reviewed_lock(root)
-    core = [item for item in tomllib.loads(original.decode())['package'] if item['name'] == 'ktav']
-    if len(core) != 1 or core[0]['version'] != '0.8.1' or core[0].get('checksum') != '7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5' or core[0].get('source') != 'registry+https://github.com/rust-lang/crates.io-index':
-        raise ValueError('unexpected JS registry core source')
+    from native_npm_payload import candidate_lock_identity
+    candidate_lock_identity(original)
     raw = subprocess.check_output(['cargo', 'metadata', '--locked', '--all-features', '--format-version', '1'])
     metadata = json.loads(raw)
     own = [item for item in metadata['packages'] if item.get('source') is None]
@@ -87,7 +86,7 @@ def prepare(evidence):
     bundle = json.loads(_build(evidence))
     bundle['rust_compiler_builtins'] = stage_compiler(root, evidence, bundle['rustc'])
     bundle['source_license_supplements'] = provenance
-    bundle['resolution_origin'] = 'Pinned reviewed CI build graph for JS source 0.8.1; not historical published dependency evidence.'
+    bundle['resolution_origin'] = 'Candidate 0.9.0 graph pinned to git core c1d569f60b7f64fe94b5f022082a52c0bcac194e, parent-reviewed at head 081e7860a924dcecdd8c19819e70ad4997137173 (CI run 47085276704, artifact 15708946523). Not historical published dependency evidence.'
     bundle['reviewed_build_lock'] = lock_provenance
     data = (json.dumps(bundle, ensure_ascii=False, sort_keys=True, indent=2) + '\n').encode()
     payload = gzip.compress(data, mtime=0)

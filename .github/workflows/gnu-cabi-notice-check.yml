@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
   LC_ALL: C
 
 jobs:
@@ -65,9 +66,13 @@ jobs:
           protected = ['Cargo.toml', 'crates', 'tests', 'root-docs', 'package.json', 'package-lock.json']
           changed = set(subprocess.check_output(['git', 'diff', '--name-only', '--', *protected], text=True).splitlines())
           changed.update(subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '--', *protected], text=True).splitlines())
-          if changed != set(overlay):
-              raise SystemExit('GNU source changed beyond its notice hook/include')
-          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'target': os.environ['CABI_TARGET'], 'notice_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Original 0.8.1 parser APIs and reviewed dependency graph with C ABI notice metadata only; not historical published dependency evidence.'}
+          # Кандидат 0.9: notice include уже в дереве, overlay — no-op.
+          if changed:
+              raise SystemExit('candidate source must stay byte-identical: notice hooks are committed')
+          for name in overlay:
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest() != baseline[name]:
+                  raise SystemExit('candidate hook bytes differ from the reviewed PR head')
+          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'target': os.environ['CABI_TARGET'], 'notice_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Candidate 0.9.0 source with pinned git core c1d569f60b7f64fe94b5f022082a52c0bcac194e and C ABI notice metadata only; not historical published dependency evidence.'}
           (Path(os.environ['RUNNER_TEMP']) / 'gnu-cabi-source.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/setup-python@v5
         with:
@@ -165,10 +170,12 @@ jobs:
           for key in ['PATH', 'LD_LIBRARY_PATH']:
               environment[key] = os.pathsep.join(part for part in environment.get(key, '').split(os.pathsep) if part and not Path(part).resolve().is_relative_to(sdk))
           shutil.copyfile('package-lock.json', evidence / 'consumer-npm-lock-source.json')
+          # Строгая проверка committed lock ДО установки.
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], env=environment, check=True)
           subprocess.run(['npm', 'install', '--ignore-scripts', '--no-audit', '--no-fund'], env=environment, check=True)
           subprocess.run(['git', 'diff', '--exit-code', '--', 'package.json'], check=True)
           shutil.copyfile('package-lock.json', evidence / 'consumer-npm-lock-resolved.json')
-          subprocess.run(['node', 'scripts/check-npm-licenses.mjs'], env=environment, check=True)
+          subprocess.run(['node', 'scripts/check-npm-licenses.mjs', '--resolved'], env=environment, check=True)
           subprocess.run(['npm', 'run', 'build:ts'], env=environment, check=True)
           preflight = 'import assert from "node:assert/strict";import {realpathSync} from "node:fs";import * as paths from "./tests/shared/test-paths.mjs";assert.ok(paths.cabiBuilt());assert.equal(realpathSync(paths.cabi),realpathSync(process.env.EXPECTED_CABI));'
           subprocess.run(['node', '--input-type=module', '-e', preflight], env=environment, check=True)

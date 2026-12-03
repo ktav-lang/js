@@ -11,7 +11,13 @@ CALL = '    std::hint::black_box(KTAV_NOTICES);\n'
 
 
 def patch_source(source):
-    if 'KTAV_NOTICES' in source or source.count(IMPORT) != 1 or source.count(FUNCTION) != 1:
+    # The 0.9 candidate source carries the retention hook in-tree: an
+    # exact already-patched form is a no-op, any other deviation fails.
+    if 'KTAV_NOTICES' in source:
+        if source.count(IMPORT) == 1 and source.count(FUNCTION) == 1 and source.count(STATIC) == 1 and source.count(CALL) == 1:
+            return source
+        raise ValueError('unreviewed or already patched NAPI source')
+    if source.count(IMPORT) != 1 or source.count(FUNCTION) != 1:
         raise ValueError('unreviewed or already patched NAPI source')
     return source.replace(IMPORT, IMPORT + STATIC).replace(FUNCTION, FUNCTION + CALL)
 

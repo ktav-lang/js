@@ -205,7 +205,7 @@ def verify(evidence, binary, target):
     inputs = json.loads(read(evidence / 'link-input-fingerprints.json', MAX_FILE))
     verify_inputs(inputs, mapping, document, target)
     provenance = json.loads(read(evidence / 'source-variant.json', MAX_FILE))
-    if provenance['sdk_archive_sha256'] != SDK_SHA or provenance['source_ref'] != '562deb3fde092d63a78f359be095e5079929d0d1':
+    if provenance['sdk_archive_sha256'] != SDK_SHA or provenance['source_ref'] != __import__('os').environ['KTAV_SOURCE_REF']:
         raise ValueError('GNU NAPI source/SDK identity differs')
     report = {'target': target, 'binary_sha256': identity['binary_sha256'], 'notice_sha256': hashlib.sha256(notice).hexdigest(), 'catalog_sha256': CATALOG_SHA, 'sdk_inputs': len(expected['sdk_inputs']), 'retained_runtime_objects': len(expected['retained_objects']), 'source_records': len(document['source_files']), 'scope': 'Actual GNU NAPI DLL resource and target-specific SDK input/source-grant binding; not npm delivery, ARM execution, other targets or historical published artifact clearance.'}
     (evidence / 'native-runtime-verification.json').write_text(json.dumps(report, sort_keys=True, indent=2) + '\n', encoding='utf-8')

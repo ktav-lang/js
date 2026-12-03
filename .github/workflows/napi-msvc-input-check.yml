@@ -7,7 +7,8 @@ permissions:
   contents: read
 
 env:
-  SOURCE_REF: 562deb3fde092d63a78f359be095e5079929d0d1
+  SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  KTAV_SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   napi-msvc:
@@ -69,9 +70,16 @@ jobs:
                   shutil.copyfile(path, destination)
           subprocess.run([sys.executable, '-I', 'scripts/patch_napi_notice_source.py', 'crates/napi/src/lib.rs'], check=True)
           changed = subprocess.check_output(['git', 'diff', '--name-only', '--', 'Cargo.toml', 'crates', 'tests/node', 'root-docs', 'package.json', 'package-lock.json'], text=True).splitlines()
-          if set(changed) != set(overlay):
-              raise SystemExit('MSVC source overlay changed more than the private resource files')
-          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Original 0.8.1 source with private NAPI Cargo/std resource only; not historical dependency evidence.'}
+          # Кандидат 0.9: retention hook уже в дереве, overlay — no-op.
+          # Любая мутация protected paths запрещена; singleton hook и
+          # byte-identity против точного PR head подтверждаются no-op
+          # patch_source и baseline == compiled ниже.
+          if changed:
+              raise SystemExit('candidate source must stay byte-identical: notice hooks are committed')
+          for name in overlay:
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest() != baseline[name]:
+                  raise SystemExit('candidate hook bytes differ from the reviewed PR head')
+          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}, 'scope': 'Candidate 0.9.0 source with private NAPI Cargo/std resource only; not historical dependency evidence.'}
           (Path(os.environ['RUNNER_TEMP']) / 'napi-msvc-source.json').write_text(json.dumps(record, sort_keys=True, indent=2) + '\n', encoding='utf-8')
       - uses: actions/setup-python@v5
         with:
@@ -106,10 +114,12 @@ jobs:
         run: |
           set -euo pipefail
           cp package-lock.json "$RUNNER_TEMP/napi-msvc-evidence/npm-lock-source.json"
+          # Строгая проверка committed lock ДО установки.
+          node scripts/check-npm-licenses.mjs
           npm install --ignore-scripts --no-audit --no-fund
           git diff --exit-code -- package.json
           cp package-lock.json "$RUNNER_TEMP/napi-msvc-evidence/npm-lock-resolved.json"
-          node scripts/check-npm-licenses.mjs
+          node scripts/check-npm-licenses.mjs --resolved
           node -e 'if(require("@napi-rs/cli/package.json").version!=="3.6.2")throw new Error("NAPI CLI version requires review")'
       - name: Select existing VC and Windows SDK without installing components
         shell: python

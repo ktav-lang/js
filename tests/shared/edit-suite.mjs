@@ -581,6 +581,71 @@ export async function runEditSuite(ops, labelArg) {
             assertSemanticallyEqual(await loads(out), { first: "yes", a: { x: 1, y: "p\nq" }, tail: "keep" }, "mixed EOL block insertion");
         }
     });
+    await check(`${label}: nested object with significant leading spaces keeps data on re-indent`, async () => {
+        // Rust reference 1f7c717: re-indentation during insert/replace of
+        // a nested object must shift structural markers only; verbatim
+        // block interior lines keep their significant leading spaces
+        // (four before `four`, six before `six`), value separator LF.
+        const text = "    four\n      six";
+        const obj = { text };
+        const cases = [
+            {
+                name: "insert into LF block parent",
+                op: "insert",
+                source: "doc: {\n    inner: 1\n}\n",
+                path: "doc.leaf", segments: ["doc", "leaf"],
+                expected: "doc: {\n    inner: 1\n    leaf: {\n        text: ((\n    four\n      six\n        ))\n    }\n}\n",
+                semantic: { doc: { inner: 1, leaf: obj } },
+            },
+            {
+                name: "insert into CRLF block parent",
+                op: "insert",
+                source: "doc: {\r\n    inner: 1\r\n}\r\n",
+                path: "doc.leaf", segments: ["doc", "leaf"],
+                expected: "doc: {\r\n    inner: 1\r\n    leaf: {\r\n        text: ((\r\n    four\r\n      six\r\n        ))\r\n    }\r\n}\r\n",
+                semantic: { doc: { inner: 1, leaf: obj } },
+            },
+            {
+                name: "replace scalar in LF block parent",
+                op: "replace",
+                source: "a: {\n    value: old\n}\n",
+                path: "a.value", segments: ["a", "value"],
+                expected: "a: {\n    value: {\n        text: ((\n    four\n      six\n        ))\n    }\n}\n",
+                semantic: { a: { value: obj } },
+            },
+            {
+                name: "replace scalar in CRLF block parent",
+                op: "replace",
+                source: "a: {\r\n    value: old\r\n}\r\n",
+                path: "a.value", segments: ["a", "value"],
+                expected: "a: {\r\n    value: {\r\n        text: ((\r\n    four\r\n      six\r\n        ))\r\n    }\r\n}\r\n",
+                semantic: { a: { value: obj } },
+            },
+            {
+                name: "replace inline chain unfolds with data indents intact",
+                op: "replace",
+                source: "o: {i: {x: 1}}\n",
+                path: "o.i", segments: ["o", "i"],
+                expected: "o: {\n    i: {\n        text: ((\n    four\n      six\n        ))\n    }\n}\n",
+                semantic: { o: { i: obj } },
+            },
+        ];
+        for (const c of cases) {
+            const fns = c.op === "insert"
+                ? [() => insertValue(c.source, c.path, obj), () => insertValueSegments(c.source, c.segments, obj)]
+                : [() => editValue(c.source, c.path, obj), () => editValueSegments(c.source, c.segments, obj)];
+            for (const fn of fns) {
+                let out;
+                try {
+                    out = await fn();
+                } catch (error) {
+                    throw new Error(`${c.name} failed: ${error.message}`);
+                }
+                if (out !== c.expected) throw new Error(`${c.name}: bytes ${JSON.stringify(out)} != ${JSON.stringify(c.expected)}`);
+                assertSemanticallyEqual(await loads(out), c.semantic, c.name);
+            }
+        }
+    });
     await check(`${label}: mixed EOL implicit root EOF insertion follows Rust`, async () => {
         const source = "first: yes\na: 1\r\n";
         const expected = "first: yes\na: 1\r\nb: ((\r\np\r\nq\r\n))\r\n";
