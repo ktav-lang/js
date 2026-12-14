@@ -72,6 +72,12 @@ function renderMalformedUnicodeEscape(
     return seq;
 }
 
+export function escapeSpan(bytes: Uint8Array, start: number, hi: number) {
+    let end = Math.min(hi, start + (bytes[start + 1] === 0x75 ? 6 : 2));
+    while (end < hi && (bytes[end]! & 0xc0) === 0x80) end++;
+    return { start, end };
+}
+
 /**
  * Scan one §3.7 escape at `bytes[i]` (must be `\`). The error payload
  * table is identical to `process_escapes`' decode — the single source
@@ -165,7 +171,7 @@ export function processEscapes(
             const esc = scanEscape(bytes, i, hi);
             if (!esc.ok) {
                 throwKtav(
-                    { k: "BadEscapeSequence", line: ctx.line, span: ctx.span, sequence: esc.seq },
+                    { k: "BadEscapeSequence", line: ctx.line, span: escapeSpan(bytes, i, hi), sequence: esc.seq },
                     ctx.bytes,
                     null,
                 );
