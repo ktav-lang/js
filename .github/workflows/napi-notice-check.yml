@@ -70,7 +70,7 @@ jobs:
               if hashlib.sha256(Path(name).read_bytes()).hexdigest() != baseline[name]:
                   raise SystemExit('candidate hook bytes differ from the reviewed PR head')
           binding_overlay = {name: {'baseline_sha256': baseline[name], 'compiled_sha256': hashlib.sha256(Path(name).read_bytes()).hexdigest()} for name in overlay}
-          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': binding_overlay, 'napi_build_rs_sha256': binding_overlay['crates/napi/build.rs']['compiled_sha256'], 'reviewed_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(), 'coverage': 'Candidate 0.9.0 source with pinned git core c1d569f60b7f64fe94b5f022082a52c0bcac194e; not historical package evidence or completed npm delivery.'}
+          record = {'source_ref': os.environ['SOURCE_REF'], 'tooling_ref': os.environ['GITHUB_SHA'], 'binding_overlay': binding_overlay, 'napi_build_rs_sha256': binding_overlay['crates/napi/build.rs']['compiled_sha256'], 'reviewed_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(), 'coverage': 'Candidate 0.9.0 source with pinned git core 125daa50887cd38426ab504c6886588b5a9a1bc5; not historical package evidence or completed npm delivery.'}
           (Path(os.environ['RUNNER_TEMP']) / 'napi-source-provenance.json').write_text(json.dumps(record, sort_keys=True, indent=2))
       - uses: actions/setup-node@v4
         with:

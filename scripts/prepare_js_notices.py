@@ -86,7 +86,7 @@ def prepare(evidence):
     bundle = json.loads(_build(evidence))
     bundle['rust_compiler_builtins'] = stage_compiler(root, evidence, bundle['rustc'])
     bundle['source_license_supplements'] = provenance
-    bundle['resolution_origin'] = 'Candidate 0.9.0 graph pinned to git core c1d569f60b7f64fe94b5f022082a52c0bcac194e, parent-reviewed at head 081e7860a924dcecdd8c19819e70ad4997137173 (CI run 47085276704, artifact 15708946523). Not historical published dependency evidence.'
+    bundle['resolution_origin'] = 'Candidate 0.9.0 graph pinned to git core 125daa50887cd38426ab504c6886588b5a9a1bc5, parent-reviewed at head 081e7860a924dcecdd8c19819e70ad4997137173 (CI run 47085276704, artifact 15708946523). Not historical published dependency evidence.'
     bundle['reviewed_build_lock'] = lock_provenance
     data = (json.dumps(bundle, ensure_ascii=False, sort_keys=True, indent=2) + '\n').encode()
     payload = gzip.compress(data, mtime=0)

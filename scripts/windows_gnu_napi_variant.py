@@ -15,7 +15,7 @@ import os
 # цикла с native_npm_payload -> windows_gnu_napi_variant).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 SOURCE = os.environ['KTAV_SOURCE_REF']
-CORE_REV = 'c1d569f60b7f64fe94b5f022082a52c0bcac194e'
+CORE_REV = '125daa50887cd38426ab504c6886588b5a9a1bc5'
 CRATE_SHA = '6a746ad50efbfb632ade1de4025519a477decbbd798cea1a6ac41d7c44f80083'
 UPSTREAM_BUILD_SHA = 'd3f2246f3b089952ed196dbaccb8e0eb0ef76158d00b1b555bf98b1900b89896'
 MANIFEST_SHA = '5341df7d629d6baaabf08956ce2378a3833eee7426381f82c82765af3a29ef27'

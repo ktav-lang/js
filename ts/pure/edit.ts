@@ -76,6 +76,7 @@ function runEdit(bytes: Uint8Array, segments: readonly string[], repl: ReturnTyp
         segments,
         repl,
         spliced.patch.splice,
+        spliced.patch.rawPair,
     );
     if ("err" in adjusted) throw editErrorToKtav(adjusted.err);
     const result = adjusted.result;

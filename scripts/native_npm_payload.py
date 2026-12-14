@@ -16,7 +16,7 @@ from rust_compiler_notices import collect as compiler_notices
 
 # Кандидат 0.9.0: привязка к source текущего PR (fail-closed) и к git core pin.
 SOURCE = os.environ['KTAV_SOURCE_REF']
-CORE_REV = 'c1d569f60b7f64fe94b5f022082a52c0bcac194e'
+CORE_REV = '125daa50887cd38426ab504c6886588b5a9a1bc5'
 
 
 def candidate_lock_identity(raw_lock):

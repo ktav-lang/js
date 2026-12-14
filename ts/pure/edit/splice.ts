@@ -490,6 +490,7 @@ export interface PatchContext {
     root: Node;
     /** The layout splice triple (from, b1, insertedLen). */
     splice: [number, number, number];
+    rawPair?: boolean;
 }
 
 export function spliceCandidate(
@@ -672,6 +673,7 @@ export function spliceCandidate(
             candidate,
             root,
             splice: [from, b1, insertedLen],
+            rawPair: existingRaw,
         },
     };
 }

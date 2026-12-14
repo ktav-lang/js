@@ -11,6 +11,7 @@ import { decodeRange, leadingBomLen, trimWs, trimWsStart } from "../bytes.js";
 import { findUnescapedColon, processEscapes } from "../lexer.js";
 import { MAX_INLINE_DEPTH, scanInlineBody } from "../inline.js";
 import { parseValue } from "../parse.js";
+import { needsRawMarker } from "../writer.js";
 import type { V } from "../values.js";
 import {
     charCount,
@@ -39,6 +40,7 @@ export function layoutAdjust(
     path: readonly string[],
     replacement: V,
     splice: [number, number, number],
+    rawPair = false,
 ): { result: Uint8Array } | { err: EditError } {
     const [from, to, inserted] = splice;
     if (candidate === source) return { result: candidate }; // byte-identical no-op
@@ -54,7 +56,7 @@ export function layoutAdjust(
     if (!isCompoundBytes(candidate, start, newEnd)) return { result: candidate };
     const oldWidth = charCount(source, ...physicalLine(source, from));
     const limit = Math.max(100, oldWidth);
-    const force = requiresBlock(replacement, 0);
+    const force = requiresBlock(replacement, 0, rawPair);
     if (typeof force === "object") return force;
     const [cFrom, cTo] = physicalLine(candidate, from);
     if (!force && charCount(candidate, cFrom, cTo) <= limit) {
@@ -147,7 +149,7 @@ function containsEol(bytes: Uint8Array, lo: number, hi: number): boolean {
 // The block-forcing criterion (layout.rs requires_block)
 // ---------------------------------------------------------------------------
 
-export function requiresBlock(value: V, depth: number): boolean | { err: EditError } {
+export function requiresBlock(value: V, depth: number, rawPair = false): boolean | { err: EditError } {
     if (depth > MAX_INLINE_DEPTH) {
         return { err: unsupported("replacement nesting exceeds inline depth limit (128)") };
     }
@@ -155,7 +157,7 @@ export function requiresBlock(value: V, depth: number): boolean | { err: EditErr
         case "string": {
             const s = value.v;
             if (s.includes("\n") || s.includes("\r")) return true;
-            const encoded = encodeInline(s, false);
+            const encoded = encodeInline(s, !rawPair && needsRawMarker(s));
             let escapes = 0;
             for (let i = 0; i < encoded.length; i++) {
                 if (encoded[i] === "\\") {
@@ -215,6 +217,7 @@ function expand(
         if (tlo >= thi) continue;
         const offset = tlo;
         const partLen = thi - tlo;
+        if (object && partLen >= 2 && bytes[tlo] === 35 && bytes[tlo + 1] === 35) return { expanded: null };
         const touched = offset < changed[1] && offset + partLen > changed[0];
         let prefixHi: number;
         let vlo: number;
