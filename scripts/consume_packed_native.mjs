@@ -93,12 +93,14 @@ mkdirSync(join(main, "spec/versions/0.8"), { recursive: true });
 cpSync(join(source, "spec/versions/0.8/tests"), join(main, "spec/versions/0.8/tests"), { recursive: true, errorOnExist: true, force: false });
 mkdirSync(join(main, "spec/versions/0.9"), { recursive: true });
 cpSync(join(source, "spec/versions/0.9/tests"), join(main, "spec/versions/0.9/tests"), { recursive: true, errorOnExist: true, force: false });
+cpSync(join(source, "spec/versions/0.9/regressions"), join(main, "spec/versions/0.9/regressions"), { recursive: true, errorOnExist: true, force: false });
 if (!rid.endsWith("-musl")) {
     cpSync(join(source, "tests"), join(work, "tests"), { recursive: true, errorOnExist: true, force: false });
     mkdirSync(join(work, "spec/versions/0.8"), { recursive: true });
     cpSync(join(source, "spec/versions/0.8/tests"), join(work, "spec/versions/0.8/tests"), { recursive: true, errorOnExist: true, force: false });
     mkdirSync(join(work, "spec/versions/0.9"), { recursive: true });
     cpSync(join(source, "spec/versions/0.9/tests"), join(work, "spec/versions/0.9/tests"), { recursive: true, errorOnExist: true, force: false });
+    cpSync(join(source, "spec/versions/0.9/regressions"), join(work, "spec/versions/0.9/regressions"), { recursive: true, errorOnExist: true, force: false });
     symlinkSync(join(main, "dist"), join(work, "dist"), process.platform === "win32" ? "junction" : "dir");
     assert.equal(realpathSync(join(work, "dist")), realpathSync(join(main, "dist")));
 }
