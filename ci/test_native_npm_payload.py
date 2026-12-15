@@ -20,6 +20,7 @@ os.environ.setdefault('KTAV_SOURCE_REF', 'b' * 40)
 import native_npm_payload as PAYLOAD
 import assemble_native_npm as ASSEMBLY
 import check_native_npm as PACKED
+from check_release_ref import check_release_ref
 from prepare_js_notices import stage_compiler
 
 
@@ -34,6 +35,17 @@ def cwd(path):
 
 
 class PayloadTests(unittest.TestCase):
+    def test_reviewed_release_ref(self):
+        version = json.loads((ROOT / 'package.json').read_bytes())['version']
+        check_release_ref(f'refs/tags/v{version}', version)
+        check_release_ref('refs/heads/main', version)
+        check_release_ref('refs/pull/1/merge', version)
+        for tag in ('v0.8.1', 'v0.9.1', '0.9.0', 'v0.9.0-rc.1'):
+            with self.subTest(tag=tag), self.assertRaises(SystemExit):
+                check_release_ref('refs/tags/' + tag, version)
+        with self.assertRaises(SystemExit):
+            check_release_ref('refs/tags/v0.9.1', '0.9.1')
+
     def fixture(self, temporary, role='napi'):
         root = Path(temporary)
         evidence = root / ('evidence-' + role)
