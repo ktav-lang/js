@@ -385,6 +385,11 @@ jobs:
       - run: npm run build:ts
       - run: node tests/node/run-node-pure.mjs
       - run: node tests/node/run-edit-pure.mjs
+      - name: Portable spec regressions (pure)
+        shell: bash
+        run: |
+          python3 -I ci/portable09.py "$RUNNER_TEMP/portable09.json"
+          node tests/node/run-portable09.mjs "$RUNNER_TEMP/portable09.json"
       - run: node tests/node/run-spec09-pure.mjs
       - run: node scripts/check-pure-isolation.mjs
 
