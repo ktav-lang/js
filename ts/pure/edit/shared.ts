@@ -197,6 +197,13 @@ export function detectEol(bytes: Uint8Array, pos: number): string {
 // §3.3 whitespace (line-bounded view) on JS chars — splice helpers
 // ---------------------------------------------------------------------------
 
+export function isVerbatimCloser(line: string): boolean {
+    let start = 0, end = line.length;
+    while (start < end && isInlineWsCp(line.charCodeAt(start))) start++;
+    while (end > start && isInlineWsCp(line.charCodeAt(end - 1))) end--;
+    return line.slice(start, end) === "))";
+}
+
 export function isInlineWsCp(cp: number): boolean {
     return (
         cp === 0x20 || cp === 0x09 || cp === 0x0b || cp === 0x0c ||

@@ -57,6 +57,9 @@ function run([op, src, path, wire, want, keys]) {
             break;
         case "format": assert.equal(pure.format(src), want); break;
         case "trivia": assert.equal(pure.format(src) !== pure.canonicalFromSource(src), want === "true"); break;
+        case "utf8":
+            assert.throws(() => pure.loadsBytes(Uint8Array.from(arg)), { error: "InvalidUtf8" });
+            break;
         case "invalid": assert.throws(() => pure.loads(src), pure.KtavError); break;
         case "value": ordered(pure.loads(src), arg); break;
         case "document":
@@ -70,7 +73,7 @@ function run([op, src, path, wire, want, keys]) {
 }
 
 const rows = JSON.parse(readFileSync(process.argv[2], "utf8"));
-assert.equal(rows.length, 1576);
+assert.equal(rows.length, 1577);
 let failures = 0;
 for (const [i, row] of rows.entries()) {
     try { run(row); }

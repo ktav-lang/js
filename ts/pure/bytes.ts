@@ -185,6 +185,7 @@ export function inlineWsAscii(b: number): boolean {
  * the decoded-char check for non-ASCII members.
  */
 export function wsLenAt(bytes: Uint8Array, i: number, hi: number): number {
+    if (i >= hi) return 0;
     const b = bytes[i];
     if (b === undefined) return 0;
     if (inlineWsAscii(b)) return 1;

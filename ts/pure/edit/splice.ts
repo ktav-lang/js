@@ -7,6 +7,7 @@
 // adjustment and semantic verification live one layer up
 // (layout.ts / edit.ts) so the module graph stays acyclic.
 
+import { findUnescapedColon } from "../lexer.js";
 import { decodeRange, startsWithLit, trimWs, trimWsStart } from "../bytes.js";
 import { parseValue } from "../parse.js";
 import {
@@ -25,6 +26,7 @@ import {
     eqV,
     firstCp,
     isInlineWsCp,
+    isVerbatimCloser,
     lineIndent,
     parseIndexSegment,
     unsupported,
@@ -225,8 +227,7 @@ export function verbatimBlockBody(
     eol: string,
 ): { body: string } | { err: EditError } {
     for (const line of s.split("\n")) {
-        const t = line.replace(/^[\t ]+/, "").replace(/[\t ]+$/, "");
-        if (t === "))") {
+        if (isVerbatimCloser(line)) {
             return {
                 err: unsupported(
                     "multiline string contains a line equal to '))'; no lossless verbatim form exists",
@@ -356,38 +357,26 @@ export function reindent(doc: string, indent: string, eol: string): string {
     const lines = doc.split("\n");
     if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
     const out: string[] = [];
-    let inVerbatim = false;
-    for (let i = 0; i < lines.length; i++) {
-        const inside = inVerbatim;
-        let line = lines[i]!;
-        const trimmedEnd = line.replace(/^[\t ]+/, "").replace(/[\t ]+$/, "");
-        const verbatimOpen = !inside && line.endsWith("((");
-        const verbatimClose = inside && trimmedEnd === "))";
-        if (i > 0) {
-            out.push(eol);
-            if (!inside && line.length > 0) out.push(indent);
-        }
-        if (inside) {
-            // Verbatim interiors are data: never strip or re-prefix.
-            // Only the rendered `))` closer (a line whose trimmed form
-            // is exactly `))` cannot be data — the encoder rejects it)
-            // is structural: drop exactly one base render indent unit
-            // (it is emitted at pair level, e.g. 8 spaces) and add the
-            // target indent, like every other structural line. Interior
-            // data lines keep both their leading spaces and no prefix
-            // (Rust oracle 1f7c717: `        ))` under a four-space
-            // block parent).
-            if (verbatimClose) {
-                if (line.startsWith("    ")) line = line.slice(4);
-                out.push(indent);
-            }
-            out.push(line);
-            if (verbatimClose) inVerbatim = false;
+    const containers: string[] = [];
+    let closer = "";
+    for (const [i, line] of lines.entries()) {
+        let token = line.trimStart();
+        const data = closer === "))" && !isVerbatimCloser(line);
+        if (closer) {
+            if (token === closer) closer = "";
         } else {
-            if (line.startsWith("    ")) line = line.slice(4);
-            out.push(line);
-            if (verbatimOpen) inVerbatim = true;
+            if (containers.at(-1) === "{") {
+                const bytes = utf8(token);
+                const colon = findUnescapedColon(bytes, 0, bytes.length);
+                if (colon >= 0) token = decodeRange(bytes, trimWsStart(bytes, colon + 1, bytes.length), bytes.length);
+            }
+            if (token === "((" || token === "(") closer = token === "((" ? "))" : ")";
+            else if (token === "{" || token === "[") containers.push(token);
+            else if (token === "}" || token === "]") containers.pop();
         }
+        if (i) out.push(eol);
+        if (i && !data && line.length) out.push(indent);
+        out.push(!data && line.startsWith("    ") ? line.slice(4) : line);
     }
     return out.join("");
 }
@@ -576,7 +565,7 @@ export function spliceCandidate(
     let wsRaw = "";
     let wsPlain = "";
     if (slotKind !== "block" && !inlineItem) {
-        existingRaw = text[a + 1] === 0x3a;
+        existingRaw = text[a] === 0x3a && text[a + 1] === 0x3a;
         if (existingRaw) {
             if (a + 2 > b0) return { err: unsupported("internal: invalid raw marker range") };
             wsRaw = decodeRange(text, a + 2, b0);
@@ -632,7 +621,8 @@ export function spliceCandidate(
         } else {
             const r = inlineBody(replacement, !existingRaw);
             if ("err" in r) return r;
-            plan = { from: b0, prefix: ["", ""], body: r.body };
+            const gap = !existingRaw && b0 === a + 1 && r.body[0] === 58 ? " " : "";
+            plan = { from: b0, prefix: [gap, ""], body: r.body };
         }
     } else if (slotKind === "block") {
         const r = blockReplacement(replacement, pc, a, b0, wsPairBlock);
@@ -643,7 +633,7 @@ export function spliceCandidate(
         if ("err" in r) return r;
         const desiredRaw = r.desiredRaw;
         if (existingRaw === desiredRaw) {
-            const prefix = b0 === b1 && wsPlain.length === 0 && wsRaw.length === 0 ? " " : "";
+            const prefix = b0 === b1 && r.body.length > 0 && (existingRaw ? wsRaw : wsPlain).length === 0 ? " " : "";
             plan = { from: b0, prefix: [prefix, ""], body: r.body };
         } else if (existingRaw && !desiredRaw && slotKind === "pair") {
             plan = { from: a + 1, prefix: [sepWs(b0, b1, wsRaw), ""], body: r.body };

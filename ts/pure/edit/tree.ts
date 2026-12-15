@@ -43,6 +43,7 @@ export interface Node {
     items: Node[] | null;
     inline: boolean;
     slot: Slot | null;
+    physical?: Slot | null;
 }
 
 export function scalarNode(slot: Slot): Node {
@@ -120,6 +121,7 @@ export function insertNode(
                 cur.set(decoded, sub);
                 cur = sub.table!;
             } else if (existing.kind === "object") {
+                existing.physical ??= existing.slot;
                 existing.slot = null; // reopen / dotted descent → noncontiguous
                 cur = existing.table!;
             } else {

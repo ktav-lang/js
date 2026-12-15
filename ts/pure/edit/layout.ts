@@ -18,6 +18,7 @@ import {
     detectEol,
     eqV,
     isCompoundBytes,
+    isVerbatimCloser,
     lineIndent,
     physicalLine,
     unsupported,
@@ -106,8 +107,10 @@ function inlineOwner(
     for (const seg of path) {
         node = treeChild(node, seg);
         if (!node) return { err: { k: "NotFound" } };
-        if (node.slot) {
-            const [start, end] = slotBody(node.slot);
+        const owner = node.slot ?? node.physical;
+        if (owner) {
+            const [start, end] = slotBody(owner);
+            if (pos < start || pos > end) continue;
             if (
                 (node.kind === "object" || node.kind === "array") &&
                 isCompoundBytes(source, start, end) &&
@@ -248,6 +251,7 @@ function expand(
                 Math.max(0, changed[1] - valueOffset),
             ];
             out.push(decodeRange(bytes, tlo, prefixHi));
+            if (object && bytes[prefixHi - 1] === 58) out.push(" ");
             const child = expand(
                 bytes.slice(vlo, thi),
                 childIndent,
@@ -338,7 +342,7 @@ function standalone(
         if (
             s.includes("\r") ||
             s.split("\n").some(
-                (line) => line.replace(/^[\t ]+/, "").replace(/[\t ]+$/, "") === "))",
+                isVerbatimCloser,
             )
         ) {
             return { piece: null };
