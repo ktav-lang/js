@@ -15,7 +15,6 @@ import os
 # цикла с native_npm_payload -> windows_gnu_napi_variant).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 SOURCE = os.environ['KTAV_SOURCE_REF']
-CORE_REV = '125daa50887cd38426ab504c6886588b5a9a1bc5'
 CRATE_SHA = '6a746ad50efbfb632ade1de4025519a477decbbd798cea1a6ac41d7c44f80083'
 UPSTREAM_BUILD_SHA = 'd3f2246f3b089952ed196dbaccb8e0eb0ef76158d00b1b555bf98b1900b89896'
 MANIFEST_SHA = '5341df7d629d6baaabf08956ce2378a3833eee7426381f82c82765af3a29ef27'
@@ -70,9 +69,21 @@ def patch_manifest(raw):
     return replace_once(raw, b'features = ["napi8", "compat-mode"]', b'features = ["napi8", "compat-mode", "dyn-symbols"]')
 
 
+CORE_SHA256 = '5ed1219a040fa93ca1071085fd6660c94912fa911de7125ae01e2a1ca8f51257'
+
+
+def verify_core(lock):
+    cores = [item for item in lock['package'] if item['name'] == 'ktav']
+    if len(cores) != 1 or cores[0].get('version') != '0.9.0':
+        raise ValueError('candidate core identity differs')
+    if cores[0].get('source') != 'registry+https://github.com/rust-lang/crates.io-index' or cores[0].get('checksum') != CORE_SHA256:
+        raise ValueError('candidate core source or checksum differs')
+
+
 def verify_lock(before, after):
     if before.get('version') not in {3, 4} or after.get('version') not in {3, 4}:
         raise ValueError('unreviewed variant lock format')
+    verify_core(before)
     expected = copy.deepcopy(before['package'])
     original = [item for item in expected if item['name'] == 'napi']
     if len(original) != 1 or original[0]['version'] != '3.15.0' or original[0].get('checksum') != CRATE_SHA:

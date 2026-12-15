@@ -11,21 +11,17 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_embedded_notices import MARKER, _extract
-from windows_gnu_napi_variant import verify_lock
+from windows_gnu_napi_variant import verify_lock, verify_core
 from rust_compiler_notices import collect as compiler_notices
 
-# Кандидат 0.9.0: привязка к source текущего PR (fail-closed) и к git core pin.
+# Кандидат 0.9.0: привязка к source текущего PR (fail-closed) и к пакету crates.io.
 SOURCE = os.environ['KTAV_SOURCE_REF']
-CORE_REV = '125daa50887cd38426ab504c6886588b5a9a1bc5'
 
 
 def candidate_lock_identity(raw_lock):
-    cores = [item for item in tomllib.loads(raw_lock.decode())['package'] if item['name'] == 'ktav']
-    if len(cores) != 1 or cores[0]['version'] != '0.9.0':
-        raise ValueError('candidate core identity differs')
-    source = cores[0].get('source', '')
-    if 'git+https://github.com/ktav-lang/rust' not in source or CORE_REV not in source or cores[0].get('checksum') is not None:
-        raise ValueError('candidate core git pin differs')
+    verify_core(tomllib.loads(raw_lock.decode()))
+
+
 LICENSES = {'LICENSE-MIT': 'dab3570e779bf2a81f0331e5346b8f663278e624df1daf052751fa5ca2dbab5d', 'LICENSE-APACHE': 'a6dc86d5f5d6c98462c1361d7c062ca8d3a932aa13ecbffbb2ab9f8b1586feec'}
 TARGETS = {
     'darwin-x64': 'x86_64-apple-darwin',

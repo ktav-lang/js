@@ -12,6 +12,6 @@
     },
     "coverage": "Candidate 0.9.0 dependency graph resolved in unprivileged CI (workflow 'Candidate Cargo.lock provenance artifact') and parent-reviewed: only the git core ktav c1d569f60b7f64fe94b5f022082a52c0bcac194e and the three workspace packages changed against the previously reviewed 0.8.1 lock; every other registry package record is byte-identical. Updating this lock requires renewed source/license review."
   },
-  "cargo_lock_sha256": "80095040657cbbfa61b12087b9eb006c2f38391055ad245842c44c43f7ec1e93",
-  "coverage": "Only the ktav git revision changed to 125daa50887cd38426ab504c6886588b5a9a1bc5. All registry package records remain byte-identical to the reviewed baseline."
+  "cargo_lock_sha256": "f0e76dbdd2c429d48ca08121eeaa81cd92657fb0f2d1c5a004238687f156d2af",
+  "coverage": "Only ktav changed from the Git baseline to the published 0.9.0 crate. Other dependency records are unchanged."
 }
