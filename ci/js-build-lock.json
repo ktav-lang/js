@@ -1,13 +1,17 @@
 {
   "schema_version": 1,
-  "cargo_lock_sha256": "bd339d5fe8f9644308be5fa586b16d93307c0a24ac40b59be29a5152b04e39fd",
-  "reviewed_source_ref": "081e7860a924dcecdd8c19819e70ad4997137173",
-  "reviewed_ci": {
-    "repository": "ktav-lang/js",
-    "run": 47085276704,
-    "artifact": 15708946523,
-    "head_branch": "prep/09-277",
-    "head_sha": "081e7860a924dcecdd8c19819e70ad4997137173"
+  "baseline": {
+    "cargo_lock_sha256": "bd339d5fe8f9644308be5fa586b16d93307c0a24ac40b59be29a5152b04e39fd",
+    "reviewed_source_ref": "081e7860a924dcecdd8c19819e70ad4997137173",
+    "reviewed_ci": {
+      "repository": "ktav-lang/js",
+      "run": 47085276704,
+      "artifact": 15708946523,
+      "head_branch": "prep/09-277",
+      "head_sha": "081e7860a924dcecdd8c19819e70ad4997137173"
+    },
+    "coverage": "Candidate 0.9.0 dependency graph resolved in unprivileged CI (workflow 'Candidate Cargo.lock provenance artifact') and parent-reviewed: only the git core ktav c1d569f60b7f64fe94b5f022082a52c0bcac194e and the three workspace packages changed against the previously reviewed 0.8.1 lock; every other registry package record is byte-identical. Updating this lock requires renewed source/license review."
   },
-  "coverage": "Candidate 0.9.0 dependency graph resolved in unprivileged CI (workflow 'Candidate Cargo.lock provenance artifact') and parent-reviewed: only the git core ktav c1d569f60b7f64fe94b5f022082a52c0bcac194e and the three workspace packages changed against the previously reviewed 0.8.1 lock; every other registry package record is byte-identical. Updating this lock requires renewed source/license review."
+  "cargo_lock_sha256": "f0e76dbdd2c429d48ca08121eeaa81cd92657fb0f2d1c5a004238687f156d2af",
+  "coverage": "Only ktav changed from the Git baseline to the published 0.9.0 crate. Other dependency records are unchanged."
 }

@@ -11,7 +11,7 @@ import { parsePath } from "./path.js";
 import { splitKeyPath } from "../lexer.js";
 import { scanInlineBody } from "../inline.js";
 import { trimWs } from "../bytes.js";
-import { editErrorToKtav, utf8, eqV, charCount, physicalLine, detectEol } from "./shared.js";
+import { editErrorToKtav, utf8, eqV, charCount, physicalLine, lineIndent, detectEol } from "./shared.js";
 import { requiresBlock } from "./layout.js";
 
 function blockEncodable(value: ReturnType<typeof jsToV>): boolean {
@@ -23,10 +23,9 @@ function blockEncodable(value: ReturnType<typeof jsToV>): boolean {
    let start = 0;
    for (let i = 0; i <= v.v.length; i++) {
     if (i !== v.v.length && v.v[i] !== "\n") continue;
-    let lo = start, hi = i;
-    while (lo < hi && (v.v[lo] === " " || v.v[lo] === "\t")) lo++;
-    while (hi > lo && (v.v[hi - 1] === " " || v.v[hi - 1] === "\t")) hi--;
-    if (v.v.slice(lo, hi) === "))") return false;
+    const line = utf8(v.v.slice(start,i));
+    const [lo,hi] = trimWs(line,0,line.length);
+    if (hi-lo === 2 && line[lo] === 41 && line[lo+1] === 41) return false;
     start = i + 1;
    }
   } else if (v.t === "array") {
@@ -63,7 +62,9 @@ function replace(s:string,a:number,b:number,ins:string):string { return s.slice(
 function lineStart(b:Uint8Array,p:number):number { while(p>0&&b[p-1]!==10&&b[p-1]!==13)p--; return p; }
 function lineEnd(b:Uint8Array,p:number):number { while(p<b.length&&b[p]!==10&&b[p]!==13)p++; if(b[p]===13&&b[p+1]===10)return p+2; return b[p]===10||b[p]===13?p+1:p; }
 function nodeAt(root:Node,path:readonly string[]):Node { let n=root; for(const s of path){ if(n.kind==="object"){const x=n.table?.get(s);if(!x)throw editErrorToKtav({k:"NotFound"});n=x;} else if(n.kind==="array"){if(!/^[0-9]+$/.test(s))throw editErrorToKtav({k:"NotFound"});const i=Number(s),x=Number.isSafeInteger(i)?n.items?.[i]:undefined;if(!x)throw editErrorToKtav({k:"NotFound"});n=x;}else throw editErrorToKtav({k:"NotFound"});}return n; }
-function indentation(bytes:Uint8Array,src:string,pos:number):string { const start=lineStart(bytes,pos);let i=start;while(i<bytes.length&&(bytes[i]===32||bytes[i]===9))i++;return byteSlice(src,start,i); }
+function indentation(bytes: Uint8Array, _src: string, pos: number): string {
+ return lineIndent(bytes, pos);
+}
 function verify(src:string,expected:ReturnType<typeof parseValue>):string { let actual:ReturnType<typeof parseValue>; try { actual=parse(utf8(src)); } catch (error) { let reason = "unknown parser error"; try { if (error && typeof error === "object" && "message" in error && typeof error.message === "string" && error.message) reason = error.message; } catch { /* Keep the safe fallback if reading the parser error message fails. */ } fail(`candidate source is invalid after splice: ${reason}`); } if(!eqV(actual,expected))fail("semantic mismatch after splice; no lossless edit produced"); return src; }
 function rootBodyRange(bytes:Uint8Array):[number,number] {
  let pos=0;
@@ -77,13 +78,24 @@ function rootBodyRange(bytes:Uint8Array):[number,number] {
  }
  return[bytes.length,bytes.length];
 }
-function inlineParentRange(bytes:Uint8Array,root:Node,path:readonly string[]):[number,number] { const parent=nodeAt(root,path.slice(0,-1)),slot=parent.slot;if(slot&&(slot.k==="pair"||slot.k==="item")){const a=slot.k==="pair"?slot.b0:slot.b0,b=slot.b1;if((bytes[a]===123&&bytes[b-1]===125)||(bytes[a]===91&&bytes[b-1]===93))return[a,b];}if(path.length===1&&root.inline){const [a,b]=rootBodyRange(bytes);if((bytes[a]===123&&bytes[b-1]===125)||(bytes[a]===91&&bytes[b-1]===93))return[a,b];}return fail("internal: inline target without inline parent"); }
+function inlineParentRange(bytes: Uint8Array, root: Node, path: readonly string[], anchor: number): [number, number] {
+ for (let i = path.length - 1; i > 0; i--) {
+  const parent = nodeAt(root, path.slice(0, i));
+  const slot = parent.slot ?? parent.physical;
+  if (!slot || slot.k === "block" || anchor < slot.b0 || anchor >= slot.b1) continue;
+  const {b0, b1} = slot;
+  if ((bytes[b0] === 123 && bytes[b1-1] === 125) || (bytes[b0] === 91 && bytes[b1-1] === 93)) return [b0,b1];
+ }
+ if (root.inline) return rootBodyRange(bytes);
+ return fail("internal: inline target without inline parent");
+}
 function inlineRemovalRange(bytes:Uint8Array,root:Node,path:readonly string[],slot:Slot):[number,number] {
- const [p0,p1]=inlineParentRange(bytes,root,path);if(p1-p0<2)return fail("internal: invalid inline parent range");
+ const anchor=slot.k==="pair"?slot.keyStart:slot.k==="item"?slot.start:slot.anchor;if(anchor===null)return fail("internal: inline target has no anchor");
+ const [p0,p1]=inlineParentRange(bytes,root,path,anchor);if(p1-p0<2)return fail("internal: invalid inline parent range");
  const open=bytes[p0]!,closeByte=bytes[p1-1]!,ctx={bytes,line:1,span:{start:p0,end:p1}};
  const scan=scanInlineBody(bytes,p0,p1,open,closeByte,ctx);if(scan.closerIdx!==p1-1)return fail("internal: invalid inline parent body");
  const ranges=scan.segments.map(([a,b])=>trimWs(bytes,a,b)).filter(([a,b])=>a<b);
- const anchor=slot.k==="pair"?slot.keyStart:slot.k==="item"?slot.start:slot.anchor;if(anchor===null)return fail("internal: inline target has no anchor");
+
  const idx=ranges.findIndex(([x,y])=>x<=anchor&&anchor<y);if(idx<0)return fail("internal: target segment not found in inline parent");
  if(ranges.length===1)return[p0+1,p1-1];
  const [a,b]=ranges[idx]!;if(idx+1<ranges.length){const [next]=ranges[idx+1]!;return[a,next];}
@@ -92,7 +104,7 @@ function inlineRemovalRange(bytes:Uint8Array,root:Node,path:readonly string[],sl
 function insert(src:string,path:readonly string[],input:KtavValue):string {
  const bytes=utf8(src),original=parse(bytes);if(!path.length)throw editErrorToKtav({k:"NotFound"});const parentPath=path.slice(0,-1),key=path.at(-1)!;const parent=lookupValue(original,parentPath);if(!parent)throw editErrorToKtav({k:"NotFound"});if(parent.t==="array")return fail("insertion into an Array is not supported; only Object members can be created");if(parent.t!=="object")throw editErrorToKtav({k:"NotFound"});if(parent.v.has(key))throw editErrorToKtav({k:"AlreadyExists"});const meta=buildTree(bytes),root=meta.root,pn=nodeAt(root,parentPath);if(pn.kind!=="object")return fail("internal: parent node is not an object");const expected=original,pv=lookupValue(expected,parentPath)!;if(pv.t!=="object")return fail("internal: parent mismatch");const value=jsToV(input);validateI64(value);pv.v.set(key,value);
  let eol=detectEol(bytes,bytes.length);let at=bytes.length,end:number|undefined,ins="",inlineEdit=false;
- const encodePair=(inline:boolean,indent:string):string=>{const prefix:string[]=[];const rootFirst=!parentPath.length&&!meta.rootExplicit&&(pn.table?.size??0)===0;pushEscapedKeySegment(key,rootFirst,prefix);const pc:PlanCtx={slot:"pair",roleItemBlock:false,existingRaw:false,rootFirst,indent,eol,inlineCompound:inline,blockCompound:!inline};let body:string,separator=": ";if(inline){const r=inlineBody(value,value.t==="string");if("err" in r)throw editErrorToKtav(r.err);body=new TextDecoder("utf-8",{ignoreBOM:true}).decode(r.body);}else{const r=planValue(value,pc);if("err" in r)throw editErrorToKtav(r.err);body=new TextDecoder("utf-8",{ignoreBOM:true}).decode(r.body);if(r.desiredRaw)separator=":: ";}return `${prefix.join("")}${separator}${body}`;};
+ const encodePair=(inline:boolean,indent:string):string=>{const prefix:string[]=[];const rootFirst=bytes.length===0;pushEscapedKeySegment(key,rootFirst,prefix);const pc:PlanCtx={slot:"pair",roleItemBlock:false,existingRaw:false,rootFirst,indent,eol,inlineCompound:inline,blockCompound:!inline};let body:string,separator=": ";if(inline){const r=inlineBody(value,value.t==="string");if("err" in r)throw editErrorToKtav(r.err);body=new TextDecoder("utf-8",{ignoreBOM:true}).decode(r.body);}else{const r=planValue(value,pc);if("err" in r)throw editErrorToKtav(r.err);body=new TextDecoder("utf-8",{ignoreBOM:true}).decode(r.body);if(r.desiredRaw)separator=":: ";}return `${prefix.join("")}${separator}${body}`;};
  const siblingIndent=(n:Node):string=>{let last:Node|undefined;for(const child of n.table?.values()??[])last=child;if(!last?.slot)return "";const pos=last.slot.k==="pair"?last.slot.colon:last.slot.k==="item"?last.slot.start:last.slot.start;return indentation(bytes,src,pos);};
  if(parentPath.length===0&&root.inline){const [a,b]=rootBodyRange(bytes);eol=detectEol(bytes,b);inlineEdit=true;const pair=encodePair(true,"");const body=byteSlice(src,a+1,b-1),scan=scanInlineBody(bytes,a,b,bytes[a]!,bytes[b-1]!,{bytes,line:1,span:{start:a,end:b}});const segments=scan.segments;const last=trimWs(bytes,...segments.at(-1)!);const previous=segments.length>1?trimWs(bytes,...segments.at(-2)!):[0,0] as [number,number];const trailing=segments.length>1&&last[0]>=last[1]&&previous[0]<previous[1];if(last[0]>=last[1]&&segments.length===1){at=a+1;end=b-1;ins=pair;}else if(trailing){const comma=segments.at(-2)![1];at=comma+1;ins=` ${pair},`;}else{const trimmed=trimWs(bytes,a+1,b-1);if(trimmed[0]>=trimmed[1]){at=a+1;end=b-1;ins=pair;}else{at=b-1;ins=`, ${pair}`;}}
  }else if(!parentPath.length){
@@ -102,13 +114,35 @@ function insert(src:string,path:readonly string[],input:KtavValue):string {
  const to=end??at;let result=replace(src,at,to,ins);const required=inlineEdit?requiresBlock(value,0):false;if(typeof required==="object")throw editErrorToKtav(required.err);const force=(required||(value.t==="string"&&stringNeedsMultiline(value.v)))&&blockEncodable(value);if(inlineEdit){const originalWidth=charCount(bytes,...physicalLine(bytes,at));const candidateBytes=utf8(result);const candidateWidth=charCount(candidateBytes,...physicalLine(candidateBytes,at));if(force||candidateWidth>Math.max(100,originalWidth)){const adjusted=layoutAdjust(bytes,candidateBytes,root,parentPath,value,[at,to,enc.encode(ins).length]);if("err" in adjusted)throw editErrorToKtav(adjusted.err);result=DEC.decode(adjusted.result);}}return verify(result,expected);
 }
 function remove(src:string,path:readonly string[]):string {
- const bytes=utf8(src),original=parse(bytes);if(!path.length||!lookupValue(original,path))throw editErrorToKtav({k:"NotFound"});const root=buildTree(bytes).root,n=nodeAt(root,path),sl=n.slot;if(!sl)return fail("target is a noncontiguous value (dotted-key/reopen intermediate); no lossless removal range exists");const expected=original;takeTarget(expected,path);const p=lookupValue(expected,path.slice(0,-1))!,last=path.at(-1)!;if(p.t==="object")p.v.delete(last);else if(p.t==="array"){const i=Number(last);if(!Number.isSafeInteger(i)||i<0||i>=p.v.length)throw editErrorToKtav({k:"NotFound"});p.v.splice(i,1);}else throw editErrorToKtav({k:"NotFound"});
+ const bytes=utf8(src),original=parse(bytes);if(!path.length||!lookupValue(original,path))throw editErrorToKtav({k:"NotFound"});const {root,rootExplicit}=buildTree(bytes),n=nodeAt(root,path),sl=n.slot;if(!sl)return fail("target is a noncontiguous value (dotted-key/reopen intermediate); no lossless removal range exists");const expected=original;takeTarget(expected,path);const p=lookupValue(expected,path.slice(0,-1))!,last=path.at(-1)!;if(p.t==="object")p.v.delete(last);else if(p.t==="array"){const i=Number(last);if(!Number.isSafeInteger(i)||i<0||i>=p.v.length)throw editErrorToKtav({k:"NotFound"});p.v.splice(i,1);}else throw editErrorToKtav({k:"NotFound"});
  let a:number,b:number;if(n.inline)[a,b]=inlineRemovalRange(bytes,root,path,sl);else if(path.length===1&&root.inline){[a,b]=rootBodyRange(bytes);if(bytes[a]===123||bytes[a]===91)[a,b]=inlineRemovalRange(bytes,root,path,sl);else return fail("internal: inline root body not found");}else{const anchor=sl.k==="pair"?sl.colon:sl.k==="item"?sl.start:sl.start;let from=lineStart(bytes,anchor);if(from===0&&src.charCodeAt(0)===0xfeff)from=3;const end=lineEnd(bytes,sl.k==="block"?sl.end:sl.b1);let to=end;if(to===bytes.length&&!/[\r\n]$/.test(src)&&from>0){if(bytes[from-1]===10){from--;if(bytes[from-1]===13)from--;}else if(bytes[from-1]===13)from--;}
  if(n.kind==="object"||n.kind==="array"){const ranges:Array<[number,number]>=[];collectMultilineScalarRanges(n,ranges);let pos=from;while(pos<to){let e=pos;while(e<to&&bytes[e]!==10&&bytes[e]!==13)e++;const data=ranges.some(([x,y])=>pos>=x&&pos<y);if(!data&&byteSlice(src,pos,e).trimStart().startsWith("##"))return fail("target contains comment lines; removal cannot preserve them losslessly");pos=lineEnd(bytes,pos);}}a=from;b=to;}
  const cut=replace(src,a,b,"");let cutMatches=false;try{cutMatches=eqV(parse(utf8(cut)),expected);}catch{/* Removing a dotted leaf may temporarily leave an invalid source; materialize below. */}if(cutMatches)return cut;
- // A dotted/reopened synthetic parent must remain represented when its last leaf disappears.
- const parents=path.slice(0,-1);let depth=-1;for(let i=0;i<parents.length;i++){const v=lookupValue(expected,parents.slice(0,i+1));if(v?.t==="object"&&v.v.size===0){const nd=nodeAt(root,parents.slice(0,i+1));if(!nd.slot){depth=i;break;}}}
- if(depth>=0){let container=0;for(let i=0;i<parents.length;i++)if(nodeAt(root,parents.slice(0,i+1)).slot)container=i+1;const sourceBytes=bytes;let leadEnd=a;const originalLineStart=lineStart(bytes,sl.k==="pair"?sl.colon:sl.k==="item"?sl.start:sl.start);if(a<originalLineStart&&a<sourceBytes.length){if(sourceBytes[a]===13&&sourceBytes[a+1]===10)leadEnd=a+2;else if(sourceBytes[a]===10||sourceBytes[a]===13)leadEnd=a+1;}const indent=indentation(sourceBytes,src,leadEnd);const key=parents.slice(container).map(s=>{const out:string[]=[];pushEscapedKeySegment(s,false,out);return out.join("");}).join(".");const trailingEol=b>0&&sourceBytes[b-1]===10?(b>1&&sourceBytes[b-2]===13?"\r\n":"\n"):b>0&&sourceBytes[b-1]===13?"\r":"";const replacement=byteSlice(src,a,leadEnd)+indent+key+": {}"+trailingEol;const materialized=replace(src,a,b,replacement);return verify(materialized,expected);}
+ if (path.length === 1 && !rootExplicit && !root.inline && root.items && Number(last) === 0) {
+  if (root.items.length === 1 && sl.k !== "pair") {
+   return verify(replace(src,sl.start,sl.k === "block" ? sl.end : sl.b1,"[]"),expected);
+  }
+  const next = root.items[1];
+  if (next?.kind === "scalar" && next.slot?.k === "item") {
+   const pos = next.slot.start - (b-a);
+   return verify(replace(cut,pos,pos,":: "),expected);
+  }
+  const tail = root.items.at(-1)?.slot;
+  if (!tail) return fail("missing root item");
+  const end = tail.k === "block" ? tail.end : tail.b1;
+  const nl = detectEol(bytes,a);
+  return verify(replace(src,a,end,"["+nl+byteSlice(src,b,end)+nl+"]"),expected);
+ }
+ if (sl.k === "pair" || (sl.k === "block" && sl.anchor !== null)) {
+  const colon = sl.k === "pair" ? sl.colon : sl.anchor!;
+  const start = sl.k === "pair" ? sl.keyStart : lineStart(bytes,colon);
+  const parts = splitKeyPath(bytes,start,colon);
+  if (parts.length > 1) {
+   const dot = parts.at(-1)![0]-1;
+   const end = trimWs(bytes,start,dot)[1];
+   return verify(replace(src,end,sl.k === "pair" ? sl.b1 : sl.end,": {}"),expected);
+  }
+ }
  return verify(cut,expected);
 }
 function rename(src:string,path:readonly string[],newKey:string):string {

@@ -65,6 +65,20 @@ export async function runEditSuite(ops, labelArg) {
         });
     }
 
+    const { readFileSync } = await import("node:fs");
+    const fixture = new URL("../../spec/versions/0.9/regressions/layout_wire.json", import.meta.url);
+    const { layout } = JSON.parse(readFileSync(fixture, "utf8"));
+    if (layout.length !== 14) throw new Error("layout_wire: expected 14 cases");
+    for (const [i, [source, text, expected]] of layout.entries()) {
+        await checkBoth(`layout_wire ${i}`, source, ["cfg", "k"], text, expected);
+    }
+
+    const { order } = JSON.parse(readFileSync(new URL("edit.json", fixture), "utf8"));
+    if (order.length !== 2) throw new Error("edit.order: expected 2 cases");
+    for (const [source, path, expected] of order) {
+        await checkBoth(`edit.order ${path}`, source, path.split("."), { b: 2, a: 1 }, expected);
+    }
+
     async function structuredSourceReplace(source, segments, replacement) {
         // Build the expected tree WITHOUT going through the edit: parse
         // the source, then deep-assign the replacement at the path.

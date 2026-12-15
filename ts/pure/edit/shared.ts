@@ -5,6 +5,8 @@
 
 import {
     decodeRange,
+    leadingBomLen,
+    wsLenAt,
 } from "../bytes.js";
 import { KtavError, type KtavErrorEnvelope } from "../../internal/api.js";
 import type { V } from "../values.js";
@@ -81,7 +83,7 @@ export function editErrorToKtav(e: EditError): KtavError {
 }
 
 // ---------------------------------------------------------------------------
-// Value equality (IndexMap PartialEq — order-insensitive objects)
+// Равенство при редактировании учитывает порядок ключей.
 // ---------------------------------------------------------------------------
 
 export function eqV(a: V, b: V): boolean {
@@ -107,9 +109,10 @@ export function eqV(a: V, b: V): boolean {
             const am = a.v;
             const bm = (b as typeof a).v;
             if (am.size !== bm.size) return false;
+            const entries = bm.entries();
             for (const [k, v] of am) {
-                const other = bm.get(k);
-                if (other === undefined || !eqV(v, other)) return false;
+                const entry = entries.next();
+                if (entry.done || entry.value[0] !== k || !eqV(v, entry.value[1])) return false;
             }
             return true;
         }
@@ -162,9 +165,13 @@ export function charCount(bytes: Uint8Array, lo: number, hi: number): number {
 /** Leading `    ` of the line containing `pos`. */
 export function lineIndent(bytes: Uint8Array, pos: number): string {
     const r = rfindAny(bytes, 0, pos, 0x0a, 0x0d);
-    const start = r === -1 ? 0 : r + 1;
+    const start = r === -1 ? leadingBomLen(bytes) : r + 1;
     let end = start;
-    while (end < bytes.length && (bytes[end] === 0x20 || bytes[end] === 0x09)) end++;
+    while (end < bytes.length) {
+        const width = wsLenAt(bytes, end, bytes.length);
+        if (!width) break;
+        end += width;
+    }
     return decodeRange(bytes, start, end);
 }
 
@@ -189,6 +196,13 @@ export function detectEol(bytes: Uint8Array, pos: number): string {
 // ---------------------------------------------------------------------------
 // §3.3 whitespace (line-bounded view) on JS chars — splice helpers
 // ---------------------------------------------------------------------------
+
+export function isVerbatimCloser(line: string): boolean {
+    let start = 0, end = line.length;
+    while (start < end && isInlineWsCp(line.charCodeAt(start))) start++;
+    while (end > start && isInlineWsCp(line.charCodeAt(end - 1))) end--;
+    return line.slice(start, end) === "))";
+}
 
 export function isInlineWsCp(cp: number): boolean {
     return (

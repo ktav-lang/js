@@ -19,7 +19,7 @@ FIXTURES = ROOT / 'ci/fixtures/windows-gnu-napi'
 class VariantTests(unittest.TestCase):
     def locks(self):
         before = {'version': 3, 'package': [
-            {'name': 'ktav', 'version': '0.9.0', 'source': 'git+https://github.com/ktav-lang/rust?rev=' + VARIANT.CORE_REV + '#' + VARIANT.CORE_REV},
+            {'name': 'ktav', 'version': '0.9.0', 'source': 'registry+https://github.com/rust-lang/crates.io-index', 'checksum': '5ed1219a040fa93ca1071085fd6660c94912fa911de7125ae01e2a1ca8f51257'},
             {'name': 'napi', 'version': '3.15.0', 'source': 'registry+fixture', 'checksum': VARIANT.CRATE_SHA, 'dependencies': ['napi-sys']},
             {'name': 'napi-sys', 'version': '3.4.1', 'source': 'registry+fixture', 'checksum': 'sys'},
         ]}
@@ -69,6 +69,14 @@ class VariantTests(unittest.TestCase):
         for raw in [b'', b'anchor anchor']:
             with self.assertRaisesRegex(ValueError, 'anchor differs'):
                 VARIANT.replace_once(raw, b'anchor', b'changed')
+
+    def test_rejects_untrusted_core_in_both_locks(self):
+        for key in ('source', 'checksum', 'version'):
+            before, after = self.locks()
+            for lock in (before, after):
+                lock['package'][0][key] = 'wrong'
+            with self.assertRaisesRegex(ValueError, 'core'):
+                VARIANT.verify_lock(before, after)
 
     def test_explicit_path_source_identity_is_accepted(self):
         VARIANT.verify_lock(*self.locks())

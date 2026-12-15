@@ -63,6 +63,7 @@ import {
     isQuoteByte,
     processEscapes,
     quotedSpanEnd,
+    escapeSpan,
     scanEscape,
     skipSegmentWs,
 } from "./lexer.js";
@@ -227,7 +228,7 @@ function runMachine(
                         kind: {
                             k: "BadEscapeSequence",
                             line: ctx!.line,
-                            span: ctx!.span,
+                            span: escapeSpan(bytes, st.i, hi),
                             sequence: esc.seq,
                         },
                     };

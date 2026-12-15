@@ -40,7 +40,7 @@ class PayloadTests(unittest.TestCase):
         evidence.mkdir()
         for name in PAYLOAD.LICENSES:
             (root / name).write_bytes((ROOT / name).read_bytes())
-        lock = ('version = 3\n\n[[package]]\nname = "ktav"\nversion = "0.9.0"\nsource = "git+https://github.com/ktav-lang/rust?rev=' + PAYLOAD.CORE_REV + '#' + PAYLOAD.CORE_REV + '"\n').encode()
+        lock = ('version = 3\n\n[[package]]\nname = "ktav"\nversion = "0.9.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "5ed1219a040fa93ca1071085fd6660c94912fa911de7125ae01e2a1ca8f51257"\n').encode()
         rustc = 'rustc 1.99.1 (fixture)\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\nrelease: 1.99.1\nLLVM version: 23.1.1\n'
         compiler = stage_compiler(ROOT, evidence, rustc)
         notice = (json.dumps({'schema_version': 1, 'cargo_lock_sha256': PAYLOAD.sha(lock), 'rustc': rustc, 'rust_compiler_builtins': compiler}) + '\n').encode()
