@@ -34,7 +34,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 export const VERSION = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
@@ -230,6 +230,11 @@ function failureDetails(result) {
 
 let publishEnabled = false;
 
+export function npmPublishArgs(archive) {
+  // npm трактует packed/name.tgz как сокращение GitHub.
+  return ['publish', '--json', '--access', 'public', '--tag', 'latest', '--provenance', resolve(archive)];
+}
+
 export function npmPublish(archive) {
   // Publish guard: unreachable in tests. Only the CLI entry (`main()`)
   // below enables this module-local flag, so importing this module and
@@ -238,9 +243,7 @@ export function npmPublish(archive) {
   if (!publishEnabled) {
     throw new Error('publishing is disabled: publish capability is only enabled by the CLI entry point');
   }
-  const res = spawnSync('npm', [
-    'publish', '--json', '--access', 'public', '--tag', 'latest', '--provenance', archive,
-  ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const res = spawnSync('npm', npmPublishArgs(archive), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return {
     ok: res.status === 0 && !res.error,
     status: res.status,
