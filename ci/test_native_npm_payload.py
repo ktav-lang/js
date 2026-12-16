@@ -35,6 +35,18 @@ def cwd(path):
 
 
 class PayloadTests(unittest.TestCase):
+    def test_publish_rechecks_archives_against_tag_commit(self):
+        workflow = (ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
+        lines = workflow.splitlines()
+        publish = lines[lines.index('  publish:'):lines.index('  github-release:')]
+        check = publish.index('        run: python -I scripts/check_release_npm.py packed')
+        upload = publish.index('        run: node scripts/publish-gated.mjs release packed')
+        self.assertLess(check, upload)
+        self.assertEqual(publish[check - 2:check], [
+            '        env:',
+            '          KTAV_SOURCE_REF: ${{ github.sha }}',
+        ])
+
     def test_reviewed_release_ref(self):
         version = json.loads((ROOT / 'package.json').read_bytes())['version']
         check_release_ref(f'refs/tags/v{version}', version)
