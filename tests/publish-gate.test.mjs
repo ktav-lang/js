@@ -20,6 +20,7 @@ import {
   isPublishConflict,
   MAIN_PACKAGE,
   npmPublish,
+  npmPublishArgs,
   PLATFORM_PACKAGES,
   publishGate,
   RELEASE_MANIFEST,
@@ -37,6 +38,14 @@ const integrityOf = (tag) =>
 
 const platformFiles = () => PLATFORM_PACKAGES.map((p) => `${p.slice(1).replace('/', '-')}-${VERSION}.tgz`);
 const mainFile = () => `${MAIN_PACKAGE.slice(1).replace('/', '-')}-${VERSION}.tgz`;
+
+test('npm получает локальные архивы, а не сокращения GitHub', () => {
+  for (const file of [...platformFiles(), mainFile()]) {
+    const absolute = join(process.cwd(), 'packed', file);
+    assert.equal(npmPublishArgs(`packed/${file}`).at(-1), absolute);
+    assert.equal(npmPublishArgs(absolute).at(-1), absolute);
+  }
+});
 
 // Build a fake packed dir: each archive is a plain file whose bytes feed
 // the integrity hash (publish-gated hashes raw file bytes).
