@@ -97,6 +97,8 @@ jobs:
           name: native-npm-release-packages
           path: packed
       - name: Recheck actual archives before any publication
+        env:
+          KTAV_SOURCE_REF: ${{ github.sha }}
         run: python -I scripts/check_release_npm.py packed
 
       # Trusted Publishing is required for each of the nine packages:
