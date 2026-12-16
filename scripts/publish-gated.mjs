@@ -197,6 +197,37 @@ export function isPublishConflict(result) {
   );
 }
 
+// В журнал попадают только известные коды и фиксированные метки.
+const failureCodes = new Set([
+  'E400', 'E401', 'E403', 'E404', 'E422', 'E429', 'E500', 'E502', 'E503', 'E504',
+  'ENEEDAUTH', 'EOTP', 'EUSAGE', 'EPRIVATE', 'EBADPLATFORM', 'EINTEGRITY',
+  'ENOENT', 'EACCES', 'ENOBUFS', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND',
+  'EAI_AGAIN', 'EINVALIDTAGNAME', 'EINVALIDPACKAGENAME', 'EUNSCOPED',
+]);
+
+function failureDetails(result) {
+  const details = new Set();
+  if (Number.isInteger(result.status)) details.add(`exit=${result.status}`);
+  if (failureCodes.has(result.spawnCode)) details.add(`spawn=${result.spawnCode}`);
+  const output = [result.stdout, result.stderr].filter(Boolean).join(' ');
+  for (const word of output.split(/[^A-Za-z0-9_]+/)) {
+    if (failureCodes.has(word)) details.add(word);
+  }
+  for (const [label, pattern] of [
+    ['oidc', /oidc|trusted publish/i],
+    ['authentication', /authentication|unauthorized|must be logged in|access token/i],
+    ['provenance', /provenance|sigstore|fulcio|rekor/i],
+    ['repository', /repository|repositoryurl/i],
+    ['two-factor', /two.factor|one.time pass/i],
+    ['platform', /unsupported platform/i],
+    ['version-policy', /previously published|higher version|version already exists/i],
+    ['registry-put', /PUT https:\/\/registry[.]npmjs[.]org/i],
+  ]) {
+    if (pattern.test(output)) details.add(label);
+  }
+  return [...details].join(', ') || 'unknown';
+}
+
 let publishEnabled = false;
 
 export function npmPublish(archive) {
@@ -212,6 +243,8 @@ export function npmPublish(archive) {
   ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return {
     ok: res.status === 0 && !res.error,
+    status: res.status,
+    spawnCode: res.error?.code,
     stdout: res.stdout || '',
     stderr: res.stderr || '',
   };
@@ -240,7 +273,7 @@ export async function publishGate(entry, transport, publish) {
   const result = publish(archive);
   if (result.ok) return `[gate] published ${pkg}@${VERSION}`;
   if (!isPublishConflict(result)) {
-    throw new Error(`npm publish failed for ${pkg}@${VERSION} (non-conflict)`);
+    throw new Error(`npm publish failed for ${pkg}@${VERSION} (non-conflict): ${failureDetails(result)}`);
   }
   // Conflict after preflight confirmed absence: re-query the exact spec
   // and accept only an exact fresh-integrity match.
