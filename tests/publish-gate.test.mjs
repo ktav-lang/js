@@ -285,6 +285,25 @@ test('conflict prose without structured code fails closed', async () => {
   assert.equal(publish.calls.length, 1);
 });
 
+test('ошибка npm показывает только безопасные метки и не меняет решение о публикации', async () => {
+  const publish = failingPublish({
+    ok: false, status: 1,
+    stdout: JSON.stringify({ error: { code: 'E403', summary: 'OIDC rejected: private-value' } }),
+    stderr: 'npm error PUT https://registry.npmjs.org/example?secret=private-value ::warning::injected E409',
+  });
+  let queries = 0;
+  await assert.rejects(
+    publishGate(entry('a'), async () => { queries++; return { state: 'absent' }; }, publish),
+    (error) => {
+      assert.ok(error.message.endsWith('(non-conflict): exit=1, E403, oidc, registry-put'));
+      assert.doesNotMatch(error.message, /private-value|injected|https:|secret/);
+      return true;
+    },
+  );
+  assert.equal(queries, 1);
+  assert.equal(publish.calls.length, 1);
+});
+
 test('conflict with mismatching fresh integrity fails', async () => {
   let queries = 0;
   const publish = failingPublish({ ok: false, stdout: conflictJson('x'), stderr: '' });
